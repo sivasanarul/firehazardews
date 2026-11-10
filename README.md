@@ -139,13 +139,13 @@ existing map design with scenario-specific guidance and layer defaults:
 
 - `/map?scenario=prevention`: Prevention & preparedness; 2025 hazard index and districts.
 - `/map?scenario=response`: Detection; FIRMS detections and districts, preserving the original workflow.
-- `/map?scenario=prediction`: Prediction; burned area and landscape context, with propagation and risk prediction clearly marked as planned.
+- `/map?scenario=prediction`: Prediction; FIRMS ignition points with a 3–7 day weather-driven propagation forecast and optional landscape context.
 - `/map?scenario=restoration`: Restoration & adaptation; burned area, land cover and districts.
 
 `/map` and unknown scenario values default to detection. The header's
 **All scenarios** link returns to the landing page. No observation data loads until
-**Explore map** is selected. FIRMS detections and event polygons are available only
-in scenario 2. Hazard is available in scenario 1; districts and environmental
+**Explore map** is selected. FIRMS detections are available in scenarios 2 and 3;
+event polygons remain a detection-only display. Hazard is available in scenario 1; districts and environmental
 context layers are shared across scenarios.
 
 FIRMS detection points use proportional symbols: point area scales with FRP in
@@ -306,7 +306,12 @@ Routes: `/api/hazard/style`, `/api/hazard/tiles/{z}/{x}/{y}.png`,
 `/api/recovery/tiles/{z}/{x}/{y}.png`, `/api/districts`.
 District geometry is cached in process memory; restart the API after replacing
 that source. Clear the relevant tile cache if replacing a raster at the same
-URL. Fire propagation and risk assessment remain planned.
+URL. Scenario 3 exposes `/api/fire-propagation`, which combines Open-Meteo's
+next 3–7 days of dominant wind, maximum wind/gust speed, and precipitation into
+cumulative downwind screening envelopes from a selected FIRMS point. The
+result is indicative only: it is not a validated fire-behaviour model and does
+not include terrain, fuel moisture, barriers, or suppression. Risk assessment
+remains planned.
 
 Run offline GIS/API checks with
 `python -m unittest discover -s tests -p test_landscape.py`.

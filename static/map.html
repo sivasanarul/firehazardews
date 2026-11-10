@@ -504,6 +504,18 @@
                     Event polygons group nearby detections. They are not
                     measured burned-area perimeters.
                   </p>
+                  <div id="propagation-settings" hidden>
+                    <label for="propagation-days">Spread forecast</label>
+                    <select id="propagation-days">
+                      <option value="3">Next 3 days</option>
+                      <option value="5" selected>Next 5 days</option>
+                      <option value="7">Next 7 days</option>
+                    </select>
+                    <p class="field-note">
+                      Select an individual FIRMS detection after loading the map
+                      to calculate a weather-driven spread envelope.
+                    </p>
+                  </div>
                 </div>
               </div>
               <div class="layer-card" id="fwi-card" hidden>
@@ -708,6 +720,32 @@
             <p id="results-description" class="field-note">
               Load a fire layer to explore detections in your selected area.
             </p>
+            <article class="propagation-result" id="propagation-result" hidden>
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">SPREAD FORECAST</span>
+                  <h3>Weather-driven propagation</h3>
+                </div>
+                <button
+                  id="propagation-clear"
+                  class="satellite-clear"
+                  type="button"
+                  aria-label="Remove propagation forecast"
+                >Clear</button>
+              </div>
+              <p id="propagation-status" class="field-note" role="status">
+                Select a FIRMS observation to forecast its possible spread.
+              </p>
+              <div id="propagation-content" hidden>
+                <dl class="propagation-summary">
+                  <div><dt>Forecast period</dt><dd id="propagation-period">—</dd></div>
+                  <div><dt>Maximum reach</dt><dd id="propagation-distance">—</dd></div>
+                  <div><dt>Peak potential</dt><dd id="propagation-potential">—</dd></div>
+                </dl>
+                <ol id="propagation-days-list" class="propagation-days"></ol>
+                <p id="propagation-disclaimer" class="field-note"></p>
+              </div>
+            </article>
             <article class="satellite-result" id="satellite-result" hidden>
               <div class="section-heading">
                 <div>

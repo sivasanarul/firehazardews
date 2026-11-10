@@ -40,6 +40,7 @@ try:
         landcover_url,
     )
     from .precipitation_client import PrecipitationError, get_precipitation, get_precipitation_for_tile
+    from .fire_propagation import FirePropagationError, build_spread_forecast
     from .map_view import read_map_html
     from .qml_style import load_qml_style
 except ImportError:  # Allow: python slim_fire/fire_api.py
@@ -68,6 +69,7 @@ except ImportError:  # Allow: python slim_fire/fire_api.py
         landcover_url,
     )
     from precipitation_client import PrecipitationError, get_precipitation, get_precipitation_for_tile
+    from fire_propagation import FirePropagationError, build_spread_forecast
     from map_view import read_map_html
     from qml_style import load_qml_style
 
@@ -854,6 +856,30 @@ def precipitation_data(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except PrecipitationError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return JSONResponse(
+        content=data,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/api/fire-propagation")
+def fire_propagation(
+    latitude: float = Query(...),
+    longitude: float = Query(...),
+    days: int = Query(5, ge=1, le=7),
+) -> JSONResponse:
+    """Forecast an indicative downwind spread envelope from a FIRMS point."""
+    try:
+        data = build_spread_forecast(
+            latitude=latitude,
+            longitude=longitude,
+            days=days,
+            cache_dir=os.getenv("PROPAGATION_CACHE_DIR", ".cache/propagation"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FirePropagationError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return JSONResponse(
         content=data,

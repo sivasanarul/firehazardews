@@ -66,20 +66,21 @@ window.SLIM_SCENARIOS = [
     question: "Where could fire spread next?",
     icon: "forecast",
     available: [
+      "FIRMS fire detections",
+      "Weather-driven fire propagation forecast",
       "District boundaries",
       "Burned area (SLIM · monthly & yearly)",
       ...ENVIRONMENTAL_CONTEXT,
     ],
     future: [
-      ["Fire propagation", "Explore how a fire could spread", "Planned"],
       [
         "Risk prediction",
         "Identify landscapes at elevated future risk",
         "Planned",
       ],
     ],
-    defaults: ["show-burn", "show-districts"],
-    note: "Review burned-area and landscape context for a selected period. Fire propagation and risk prediction are planned modules and do not yet produce results.",
+    defaults: ["show-fire", "show-districts"],
+    note: "Select a FIRMS detection to forecast a weather-driven spread envelope for the next 3–7 days. Add burned area, fuel, land cover, and precipitation for context. Risk prediction remains planned.",
   },
   {
     id: "restoration",

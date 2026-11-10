@@ -4,7 +4,10 @@
   const $ = (id) => document.getElementById(id);
   const form = $("controls");
   const scenario = window.SLIM_ACTIVE_SCENARIO || null;
-  const supportsFire = scenario?.id === "response";
+  const supportsFire =
+    scenario?.id === "response" || scenario?.id === "prediction";
+  const supportsSatellite = scenario?.id === "response";
+  const supportsPropagation = scenario?.id === "prediction";
   // Prevention observes a fixed 2025 hazard index and restoration a fixed 2025
   // recovery/burn status, so their wizards skip the Dates step entirely.
   const skipsDates =
@@ -82,6 +85,8 @@
   const satelliteSource = "all";
   let satelliteFeature = null;
   let satelliteSearch = 0;
+  let propagationSearch = 0;
+  let propagationFeature = null;
   const number = (value) =>
     Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 });
   const setText = (id, text) => {
@@ -1176,6 +1181,17 @@
       dirty();
     });
     applyRollingPeriod(7, "7");
+  } else if (supportsPropagation) {
+    // Prediction should start from recent FIRMS detections so the upcoming
+    // weather forecast is relevant to a potentially active ignition point.
+    const end = new Date();
+    const start = new Date(end);
+    start.setUTCDate(start.getUTCDate() - 6);
+    $("start").value = utcDateValue(start);
+    $("end").value = utcDateValue(end);
+    $("start").max = todayValue();
+    $("end").max = todayValue();
+    refreshHeaderContext();
   }
   const toggles = [
     "show-fire",
@@ -1192,12 +1208,12 @@
     if (!supportsFire) $("show-fire").checked = false;
     $("show-fire").disabled = !supportsFire || busy;
     const fire = supportsFire && $("show-fire").checked;
-    $("fire-display").disabled = !fire || busy;
+    $("fire-display").disabled = !fire || busy || supportsPropagation;
     $("sensor").disabled = !fire || busy;
-    $("show-fwi").disabled = !supportsFire || busy;
+    $("show-fwi").disabled = !supportsSatellite || busy;
     $("fwi-date").disabled =
-      !supportsFire || !$("show-fwi").checked || busy;
-    $("fwi-date").required = supportsFire && $("show-fwi").checked;
+      !supportsSatellite || !$("show-fwi").checked || busy;
+    $("fwi-date").required = supportsSatellite && $("show-fwi").checked;
     $("event-note").hidden = $("fire-display").value !== "events";
     for (const id of toggles) {
       const input = $(id);
@@ -1499,7 +1515,8 @@
       if (isObservation) {
         const [lng, lat] = feature.geometry.coordinates;
         markComparisonLocation({ lat, lng }, true);
-        if (supportsFire) loadSatelliteAcquisitions(feature);
+        if (supportsSatellite) loadSatelliteAcquisitions(feature);
+        if (supportsPropagation) loadPropagation(feature);
       }
     });
   }
@@ -1524,6 +1541,117 @@
       onEachFeature: popup,
     }).addTo(datasetMap("fire"));
   }
+
+  const PROPAGATION_COLORS = ["#facc15", "#fb923c", "#ef4444", "#991b1b"];
+  const potentialRank = (value) =>
+    ({ low: 0, moderate: 1, high: 2, "very high": 3 })[value] ?? 0;
+  function clearPropagation(hidePanel = true) {
+    propagationSearch += 1;
+    const layer = overlays.get("propagation");
+    if (layer) datasetMap("fire").removeLayer(layer);
+    overlays.delete("propagation");
+    propagationFeature = null;
+    $("propagation-content").hidden = true;
+    if (hidePanel) $("propagation-result").hidden = true;
+    renderLegend();
+  }
+  function renderPropagation(result) {
+    const daily = result.daily || [];
+    $("propagation-content").hidden = false;
+    setText(
+      "propagation-period",
+      daily.length
+        ? `${dateLabel(daily[0].date)} – ${dateLabel(daily[daily.length - 1].date)}`
+        : "—",
+    );
+    const maximum = Math.max(
+      0,
+      ...daily.map((day) => Number(day.cumulative_head_km) || 0),
+    );
+    setText("propagation-distance", `${number(maximum)} km`);
+    const peak = daily.reduce(
+      (best, day) =>
+        potentialRank(day.potential) > potentialRank(best)
+          ? day.potential
+          : best,
+      "low",
+    );
+    setText(
+      "propagation-potential",
+      peak.replace(/^./, (value) => value.toUpperCase()),
+    );
+    const list = $("propagation-days-list");
+    list.replaceChildren();
+    for (const day of daily) {
+      const item = document.createElement("li");
+      const heading = document.createElement("strong");
+      heading.textContent = `Day ${day.day} · ${dateLabel(day.date)}`;
+      const detail = document.createElement("span");
+      detail.textContent = `${number(day.wind_speed_kmh)} km/h wind from ${number(day.wind_from_degrees)}° · ${number(day.precipitation_mm)} mm rain · ${number(day.cumulative_head_km)} km cumulative reach`;
+      const badge = document.createElement("small");
+      badge.dataset.potential = day.potential;
+      badge.textContent = day.potential;
+      item.append(heading, detail, badge);
+      list.append(item);
+    }
+    setText(
+      "propagation-disclaimer",
+      result.disclaimer || "Indicative forecast only.",
+    );
+  }
+  async function loadPropagation(feature) {
+    if (!supportsPropagation || feature?.geometry?.type !== "Point") return;
+    propagationFeature = feature;
+    const [longitude, latitude] = feature.geometry.coordinates;
+    const search = ++propagationSearch;
+    const existing = overlays.get("propagation");
+    if (existing) datasetMap("fire").removeLayer(existing);
+    overlays.delete("propagation");
+    $("propagation-result").hidden = false;
+    $("propagation-content").hidden = true;
+    setText("propagation-status", "Loading wind and precipitation forecast…");
+    try {
+      const result = await json(
+        "/api/fire-propagation?" +
+          new URLSearchParams({
+            longitude: String(longitude),
+            latitude: String(latitude),
+            days: $("propagation-days").value,
+          }),
+      );
+      if (search !== propagationSearch) return;
+      if (!Array.isArray(result.features))
+        throw new Error("No valid spread forecast was returned.");
+      const layer = L.geoJSON(result, {
+        style: (item) => ({
+          color: PROPAGATION_COLORS[potentialRank(item.properties?.potential)],
+          weight: 2,
+          opacity: 0.9,
+          fillColor:
+            PROPAGATION_COLORS[potentialRank(item.properties?.potential)],
+          fillOpacity: 0.08 + 0.04 * Number(item.properties?.day || 1),
+        }),
+        onEachFeature: (item, polygon) => {
+          const p = item.properties || {};
+          polygon.bindTooltip(
+            `Day ${p.day}: ${number(p.wind_speed_kmh)} km/h wind, ${number(p.precipitation_mm)} mm rain, ${number(p.cumulative_head_km)} km reach`,
+          );
+        },
+      }).addTo(datasetMap("fire"));
+      overlays.set("propagation", layer);
+      overlays.get("fire")?.bringToFront?.();
+      renderPropagation(result);
+      setText(
+        "propagation-status",
+        `${result.daily.length}-day forecast loaded for the selected FIRMS detection.`,
+      );
+      renderLegend();
+    } catch (error) {
+      if (search !== propagationSearch) return;
+      setText("propagation-status", `Spread forecast failed: ${error.message}`);
+    }
+  }
+  $("propagation-clear").addEventListener("click", () => clearPropagation());
   function fireDateLegendIntervals() {
     if (!fireDateScale) return [];
     const { start, end, intervals } = fireDateScale;
@@ -1702,7 +1830,7 @@
     renderLegend();
   }
   async function loadSatelliteAcquisitions(feature) {
-    if (!supportsFire || feature?.geometry?.type !== "Point") return;
+    if (!supportsSatellite || feature?.geometry?.type !== "Point") return;
     satelliteFeature = feature;
     const [longitude, latitude] = feature.geometry.coordinates;
     $("satellite-radius").value = "5";
@@ -1893,7 +2021,8 @@
         else
           target.fitBounds(layer.getBounds(), { padding: [50, 50], maxZoom: 12 });
         layer.openPopup();
-        if (!isEvents) loadSatelliteAcquisitions(feature);
+        if (!isEvents && supportsSatellite) loadSatelliteAcquisitions(feature);
+        if (!isEvents && supportsPropagation) loadPropagation(feature);
         sidebar(false, true);
       });
       $("results-list").append(button);
@@ -2037,6 +2166,8 @@
     renderResults(filtered, layer, loaded.mode);
     if (satelliteFeature && !features.includes(satelliteFeature))
       clearSatelliteImagery();
+    if (propagationFeature && !features.includes(propagationFeature))
+      clearPropagation();
     state(
       "fire",
       `${number(features.length)} of ${number(loaded.data.features.length)} fire detections shown`,
@@ -2105,7 +2236,10 @@
     renderLayerLegend($("legend-content"));
     for (const entry of comparisonMaps) {
       let keys = new Set([entry.key, "districts"]);
-      if (entry.key === "fire") keys.add("satellite");
+      if (entry.key === "fire") {
+        keys.add("satellite");
+        keys.add("propagation");
+      }
       // For burn-land combined map, include both layers
       if (entry.key === "burn-land") {
         keys = new Set(["burn", "land", "districts"]);
@@ -2232,11 +2366,19 @@
       labels.textContent = "0 mm → 200+ mm";
       container.append(p, gradient, labels);
     }
+    if (has("propagation")) {
+      const p = document.createElement("p");
+      p.textContent = "Possible spread · day 1 → final day";
+      const gradient = document.createElement("div");
+      gradient.className = "legend-gradient propagation-gradient";
+      container.append(p, gradient);
+    }
     if (!overlays.size)
       container.textContent = "Load layers to see their legend.";
   }
   function resetResults() {
     clearSatelliteImagery();
+    clearPropagation();
     loaded = null;
     fireDateScale = null;
     fwiResult = null;

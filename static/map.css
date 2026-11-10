@@ -542,25 +542,85 @@ input[type="range"] {
   border-radius: 8px;
   background: #fff;
 }
-.satellite-result {
+.satellite-result,
+.propagation-result {
   margin: 12px 0;
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
 }
-.satellite-result .section-heading {
+.satellite-result .section-heading,
+.propagation-result .section-heading {
   align-items: flex-start;
   margin-bottom: 8px;
 }
-.satellite-result .eyebrow {
+.satellite-result .eyebrow,
+.propagation-result .eyebrow {
   color: var(--orange);
   font-size: 8px;
   letter-spacing: 1.2px;
 }
-.satellite-result h3 {
+.satellite-result h3,
+.propagation-result h3 {
   margin: 4px 0 0;
   font-size: 13px;
+}
+.propagation-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 10px 0;
+}
+.propagation-summary > div {
+  padding: 7px;
+  border-radius: 5px;
+  background: #f6f7f2;
+}
+.propagation-summary dt {
+  color: var(--muted);
+  font-size: 8px;
+  text-transform: uppercase;
+}
+.propagation-summary dd {
+  margin: 3px 0 0;
+  font-size: 10px;
+  font-weight: 600;
+}
+.propagation-days {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.propagation-days li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.propagation-days strong { font-size: 10px; }
+.propagation-days span {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+.propagation-days small {
+  align-self: start;
+  border-radius: 20px;
+  padding: 2px 5px;
+  background: #fff1c2;
+  color: #72520c;
+  font-size: 8px;
+  text-transform: uppercase;
+}
+.propagation-days small[data-potential="high"],
+.propagation-days small[data-potential="very high"] {
+  background: #fee2e2;
+  color: #991b1b;
 }
 .satellite-clear {
   border: 0;
@@ -1413,6 +1473,9 @@ body.controls-open .comparison-grid {
     #e31a1c,
     #800026
   );
+}
+.legend-gradient.propagation-gradient {
+  background: linear-gradient(90deg, #facc15, #fb923c, #ef4444, #991b1b);
 }
 .map-status {
   position: absolute;

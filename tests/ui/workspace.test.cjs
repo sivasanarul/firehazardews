@@ -962,7 +962,7 @@ test("landing page links to all four workspaces and labels unavailable modules",
   dom.window.close();
 });
 
-for (const scenario of ["prevention", "prediction", "restoration"]) {
+for (const scenario of ["prevention", "restoration"]) {
   test(`${scenario} cannot request FIRMS even if a stale fire selection is present`, async (t) => {
     const { submit, $, calls } = setup(
       t,
@@ -1053,6 +1053,65 @@ for (const scenario of ["prevention", "prediction", "restoration"]) {
     );
   });
 }
+
+test("prediction loads FIRMS and forecasts spread when a detection is selected", async (t) => {
+  const spread = {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        geometry: {
+          type: "Polygon",
+          coordinates: [[[27, -13], [27.1, -13], [27, -13.1], [27, -13]]],
+        },
+        properties: {
+          day: 1,
+          potential: "high",
+          wind_speed_kmh: 28,
+          precipitation_mm: 0,
+          cumulative_head_km: 5.2,
+        },
+      },
+    ],
+    daily: [
+      {
+        day: 1,
+        date: "2026-11-02",
+        potential: "high",
+        wind_speed_kmh: 28,
+        wind_from_degrees: 90,
+        precipitation_mm: 0,
+        cumulative_head_km: 5.2,
+      },
+    ],
+    disclaimer: "Indicative weather-driven spread potential only.",
+  };
+  const { submit, $, calls, layers } = setup(
+    t,
+    {
+      "/api/fires": collection(point({ acq_datetime_utc: "2026-11-01T10:00:00Z" })),
+      "/api/fire-propagation": spread,
+    },
+    { scenario: "prediction" },
+  );
+  assert.equal($("show-fire").checked, true);
+  assert.equal($("fire-card").hidden, false);
+  assert.equal($("propagation-settings").hidden, false);
+  assert.equal($("fire-display").disabled, true);
+  await submit();
+  assert.ok(calls.some((url) => url.startsWith("/api/fires?")));
+  $("results-list").firstChild.click();
+  await flush();
+  await flush();
+  const request = calls.find((url) => url.startsWith("/api/fire-propagation?"));
+  assert.ok(request);
+  assert.match(request, /days=5/);
+  assert.equal($("propagation-result").hidden, false);
+  assert.equal($("propagation-content").hidden, false);
+  assert.match($("propagation-status").textContent, /1-day forecast loaded/);
+  assert.match($("propagation-days-list").textContent, /28 km\/h wind/);
+  assert.ok(layers.some((layer) => layer.kind === "geojson"));
+});
 
 test("scenario 4 leads with recovery, fixes burned area to 2025, and skips Dates", async (t) => {
   const { $, submit, layers, calls, window, change } = setup(

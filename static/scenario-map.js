@@ -35,7 +35,8 @@
   roadmap.innerHTML = `<summary>Future features <span>${scenario.future.length} modules</span></summary><p>${scenario.note} These modules are preview only.</p><ul>${scenario.future.map(([name, detail, status]) => `<li><div><strong>${name}</strong><small>${detail}</small></div><span>${status}</span></li>`).join("")}</ul>`;
   document.getElementById("explore-panel").append(roadmap);
   document.getElementById("fire-display").value = "fires";
-  document.getElementById("show-fire").checked = scenario.id === "response";
+  document.getElementById("show-fire").checked =
+    scenario.id === "response" || scenario.id === "prediction";
   document.getElementById("fwi-card").hidden = scenario.id !== "response";
   for (const id of scenario.defaults)
     document.getElementById(id).checked = true;
@@ -131,9 +132,22 @@
       burnPeriod.remove();
     }
   }
-  if (scenario.id !== "response") {
+  const supportsFire = scenario.id === "response" || scenario.id === "prediction";
+  document.getElementById("propagation-settings").hidden =
+    scenario.id !== "prediction";
+  if (!supportsFire) {
     document.getElementById("fire-card").hidden = true;
     document.getElementById("fire-display").disabled = true;
+  } else if (scenario.id === "prediction") {
+    document.getElementById("fire-card").hidden = false;
+    document.getElementById("fire-display").value = "fires";
+    document.getElementById("fire-display").disabled = true;
+    document.querySelector("#fire-card .toggle-label span").textContent =
+      "FIRMS ignition points";
+    document.querySelector("#fire-card > .field-note").textContent =
+      "Load FIRMS detections, then select one to forecast its possible spread from upcoming wind and precipitation.";
+  }
+  if (scenario.id !== "response") {
     document.getElementById("show-fwi").disabled = true;
     document.getElementById("fwi-date").disabled = true;
     document.querySelector(".context-settings > .field-note").textContent =
