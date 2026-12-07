@@ -146,6 +146,21 @@
       "FIRMS ignition points";
     document.querySelector("#fire-card > .field-note").textContent =
       "Load FIRMS detections, then select one to forecast its possible spread from upcoming wind and precipitation.";
+    const precipitationCard = document
+      .getElementById("show-precip-heatmap")
+      ?.closest(".layer-card");
+    const precipitationWindow = document.getElementById("precip-heatmap-window");
+    document
+      .querySelector('label[for="precip-heatmap-window"]')
+      ?.setAttribute("hidden", "");
+    if (precipitationWindow) precipitationWindow.hidden = true;
+    if (precipitationCard) {
+      const note = document.createElement("p");
+      note.className = "field-note";
+      note.textContent =
+        "Opens a synchronized split map with five recent daily totals and the next three forecast days.";
+      precipitationCard.querySelector(".layer-heading")?.after(note);
+    }
   }
   if (scenario.id !== "response") {
     document.getElementById("show-fwi").disabled = true;

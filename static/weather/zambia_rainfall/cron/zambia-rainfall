@@ -1,0 +1,8 @@
+# Install with: sudo cp zambia-rainfall /etc/cron.d/zambia-rainfall
+# Replace paths and the service account before installation.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+CRON_TZ=Africa/Lusaka
+
+# At 07:00 Lusaka: reconcile five completed observed days and publish D+1..D+3.
+0 7 * * * rainfall /opt/zambia-rainfall/.venv/bin/python /opt/zambia-rainfall/daily_job.py --root /var/lib/zambia-rainfall --boundary /etc/zambia-rainfall/zambia.gpkg --credentials-file /etc/zambia-rainfall/credentials.env >> /var/lib/zambia-rainfall/cron.log 2>&1

@@ -7,6 +7,10 @@ const { JSDOM } = require("jsdom");
 const root = path.resolve(__dirname, "../..");
 const html = fs.readFileSync(path.join(root, "static/map.html"), "utf8");
 const script = fs.readFileSync(path.join(root, "static/map.js"), "utf8");
+const precipitationScript = fs.readFileSync(
+  path.join(root, "static/weather/precipitation-forecast-map.js"),
+  "utf8",
+);
 const point = (properties = {}) => ({
   type: "Feature",
   geometry: { type: "Point", coordinates: [27, -13] },
@@ -344,6 +348,7 @@ function setup(
     fs.readFileSync(path.join(root, "static/scenario-map.js"), "utf8"),
   );
   window.eval(script);
+  window.eval(precipitationScript);
   const map = maps[0];
   const change = (id, value) => {
     if (typeof value === "boolean") $(id).checked = value;
@@ -690,29 +695,47 @@ test("a failed environmental request does not block successful fire data", async
   assert.equal($("load").disabled, false);
 });
 
-test("precipitation uses the selected end date, reports status, and changes only heat opacity", async (t) => {
-  // Precipitation is available in the prediction scenario only.
+test("prediction precipitation opens an eight-day synchronized split map", async (t) => {
+  const periods = Array.from({ length: 8 }, (_, index) => ({
+    key: index < 5 ? `past-${5 - index}` : `day-${index - 4}`,
+    label: index < 5 ? "Observed" : "Forecast",
+    kind: index < 5 ? "observed" : "forecast",
+    start: `2026-11-${String(3 + index).padStart(2, "0")}T00:00:00+00:00`,
+    end: `2026-11-${String(4 + index).padStart(2, "0")}T00:00:00+00:00`,
+    ...collection(point({ intensity: 0.3, precipitation_mm: 4.2 })),
+  }));
   const { change, submit, $, window, calls } = setup(
     t,
-    { "/api/precipitation/heatmap": collection(point({ intensity: 0.3 })) },
+    { "/api/weather/precipitation-forecast": { periods } },
     { scenario: "prediction" },
   );
   change("show-precip-heatmap", true);
   change("show-fire", false);
-  change("start", "2025-07-01");
-  change("end", "2025-07-15");
   await submit();
   assert.ok(
-    calls.some((url) =>
-      url.includes("observation_date=2025-07-15"),
-    ),
+    calls.some((url) => url.includes("/api/weather/precipitation-forecast")),
   );
-  assert.match($("status").textContent, /Precipitation: 1 observations/);
+  assert.equal($("weather-forecast-panel").hidden, false);
+  assert.equal($("weather-periods").children.length, 8);
+  assert.equal(
+    $("weather-periods").children[4].getAttribute("aria-selected"),
+    "true",
+  );
+  assert.ok(
+    $("weather-forecast-panel")
+      .closest(".map-workspace")
+      .classList.contains("weather-comparison-active"),
+  );
   $("precip-heatmap-opacity").value = "20";
   $("precip-heatmap-opacity").dispatchEvent(
     new window.Event("input", { bubbles: true }),
   );
-  assert.equal($("map").style.getPropertyValue("--precip-opacity"), "0.2");
+  assert.equal(
+    $("weather-forecast-map").style.getPropertyValue(
+      "--weather-precip-opacity",
+    ),
+    "0.2",
+  );
   assert.equal($("precip-heatmap-opacity-value").textContent, "20%");
 });
 
@@ -1685,8 +1708,7 @@ test("comparison panels report individual source and tile errors", async (t) => 
   assert.equal(statuses[0].dataset.state, "ready");
 });
 
-test("unsupported context explicitly keeps a single map", async (t) => {
-  // Precipitation (an incompatible layer) is available in prediction.
+test("prediction keeps scenario-two layer comparison beside precipitation", async (t) => {
   const { change, submit, $ } = setup(
     t,
     { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
@@ -1696,9 +1718,9 @@ test("unsupported context explicitly keeps a single map", async (t) => {
   change("show-land-cover", true);
   change("show-precip-heatmap", true);
   await submit();
-  assert.equal($("comparison-grid").hidden, true);
-  assert.equal($("map-view").disabled, true);
-  assert.match($("map-view-note").textContent, /single map/);
+  assert.equal($("comparison-grid").hidden, false);
+  assert.equal($("map-view").disabled, false);
+  assert.equal($("weather-forecast-panel").hidden, false);
 });
 
 test("the FWI area layer gets its own synchronized comparison panel", async (t) => {

@@ -260,6 +260,12 @@ restoration provides burned area and land cover. District
 boundaries remain the common reporting reference. Ward-level units, controls,
 endpoints, and summaries are intentionally out of scope at this stage.
 
+Prediction reuses Detection's synchronized comparison layout for FIRMS, burned
+area, land cover, and vegetation fuel. Enabling precipitation adds a synchronized
+split panel with five recent UTC daily totals and three forecast days. The data
+comes from Open-Meteo through `/api/weather/precipitation-forecast` and is cached
+under `.cache/weather` (override with `WEATHER_CACHE_DIR`).
+
 The hero cycle links directly to each scenario. Hovering or keyboard-focusing a
 cycle link or scenario card highlights its counterpart and previews the stage in
 the cycle's centre. The cycle is also available on mobile. `static/interactions.css`
@@ -276,7 +282,7 @@ visual layout and real tile review.
 `landscape_client.py` reads the public objects under
 `https://s3.waw3-1.cloudferro.com/slim/fire/`:
 
-- `zambia_hazard_2025_continuous_cog.tif`: primary layer in preparedness, with a
+- `zambia_hazard_2025_v3_continuous_cogs.tif`: primary layer in preparedness, with a
   fixed continuous 0–1 palette, legend and opacity control. The year is always
   2025, independent of the observation dates. Nodata and tiles outside its extent
   are transparent. Tiles are read through COG range requests and cached in

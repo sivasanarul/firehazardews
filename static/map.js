@@ -477,6 +477,22 @@
       comparisonSyncing = false;
     }
   }
+  function broadcastPrimaryMapView(source) {
+    window.dispatchEvent(
+      new CustomEvent("slim:primary-map-view", {
+        detail: { center: source.getCenter(), zoom: source.getZoom() },
+      }),
+    );
+  }
+  map.on("moveend zoomend", () => {
+    if (!comparisonSyncing) broadcastPrimaryMapView(map);
+  });
+  window.addEventListener("slim:weather-map-view", (event) => {
+    if (!event.detail?.center || comparisonSyncing) return;
+    const target = comparisonMaps[0]?.map || map;
+    target.setView(event.detail.center, event.detail.zoom, { animate: false });
+    if (comparisonMaps.length) synchronizeMaps(target);
+  });
   function markComparisonLocation(latlng, selected = false) {
     for (const entry of comparisonMaps) {
       const property = selected ? "selection" : "cursor";
@@ -532,7 +548,7 @@
   }
   function renderComparisonMaps(bounds = null) {
     let keys = comparisonOrder.filter((key) => layerStates.has(key));
-    const incompatible = ["rain", "hazard", "recovery"]
+    const incompatible = ["hazard", "recovery"]
       .some((key) => layerStates.has(key));
     
     // Group "burn" and "land" together: if both are selected, they share one map
@@ -570,7 +586,7 @@
     setText(
       "map-view-note",
       incompatible
-        ? "Precipitation, hazard and recovery layers use the single map."
+        ? "Hazard and recovery layers use the single map."
         : tooMany
           ? "Comparison shows up to four layers. Deselect one to compare maps."
           : "Pan or zoom any panel to move all maps. On mobile, swipe the space between maps.",
@@ -718,7 +734,10 @@
         }
       }
       comparisonMap.on("moveend zoomend", () => {
-        if (!comparisonSyncing) synchronizeMaps(comparisonMap);
+        if (!comparisonSyncing) {
+          synchronizeMaps(comparisonMap);
+          broadcastPrimaryMapView(comparisonMap);
+        }
       });
       comparisonMap.on("mousemove", (event) => markComparisonLocation(event.latlng));
       comparisonMap.on("mouseout", () => markComparisonLocation(null));
@@ -2442,6 +2461,16 @@
       end: $("end").value,
       sensor: $("sensor").value,
     };
+    if (scenario?.id === "prediction") {
+      window.dispatchEvent(
+        new CustomEvent("slim:prediction-area", {
+          detail: {
+            bbox: query.bbox,
+            enabled: $("show-precip-heatmap").checked,
+          },
+        }),
+      );
+    }
     const mode =
       supportsFire && $("show-fire").checked ? $("fire-display").value : "none";
     const tasks = [];
@@ -2702,7 +2731,7 @@
             run,
           );
         });
-      if ($("show-precip-heatmap").checked)
+      if ($("show-precip-heatmap").checked && scenario?.id !== "prediction")
         task("rain", "Precipitation", async () => {
           if (!L.heatLayer)
             throw new Error(

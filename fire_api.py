@@ -41,6 +41,7 @@ try:
     )
     from .precipitation_client import PrecipitationError, get_precipitation, get_precipitation_for_tile
     from .fire_propagation import FirePropagationError, build_spread_forecast
+    from .weather import PrecipitationForecastError, get_precipitation_forecast_map
     from .map_view import read_map_html
     from .qml_style import load_qml_style
 except ImportError:  # Allow: python slim_fire/fire_api.py
@@ -70,6 +71,7 @@ except ImportError:  # Allow: python slim_fire/fire_api.py
     )
     from precipitation_client import PrecipitationError, get_precipitation, get_precipitation_for_tile
     from fire_propagation import FirePropagationError, build_spread_forecast
+    from weather import PrecipitationForecastError, get_precipitation_forecast_map
     from map_view import read_map_html
     from qml_style import load_qml_style
 
@@ -917,6 +919,27 @@ def precipitation_tile_data(
     return JSONResponse(
         content=data,
         headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/api/weather/precipitation-forecast")
+def precipitation_forecast(
+    bbox: str = Query(..., description="west,south,east,north in EPSG:4326"),
+) -> JSONResponse:
+    """Return five recent and three forecast daily precipitation grids."""
+    try:
+        coordinates = parse_bbox(bbox)
+        result = get_precipitation_forecast_map(
+            coordinates,
+            cache_dir=os.getenv("WEATHER_CACHE_DIR", ".cache/weather"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except PrecipitationForecastError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return JSONResponse(
+        content=result,
+        headers={"Cache-Control": "public, max-age=1800"},
     )
 
 

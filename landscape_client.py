@@ -23,7 +23,7 @@ except ImportError:
     from burned_area_client import tile_bbox
 
 BASE_URL = "https://s3.waw3-1.cloudferro.com/slim/fire"
-HAZARD_URL = f"{BASE_URL}/zambia_hazard_2025_continuous_cog.tif"
+HAZARD_URL = f"{BASE_URL}/zambia_hazard_2025_v3_continuous_cogs.tif"
 DISTRICTS_URL = f"{BASE_URL}/zambia_districts.geojson"
 HAZARD_COLORS = ["#ffffcc", "#fed976", "#fd8d3c", "#e31a1c", "#800026"]
 

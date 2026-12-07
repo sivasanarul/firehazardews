@@ -880,12 +880,39 @@
     <main id="workspace" tabindex="-1">
       <div class="map-workspace">
         <div id="map" aria-label="Interactive fire monitoring map"></div>
+        <h2 class="prediction-map-title" id="prediction-fire-map-title" hidden>
+          Prediction layers
+        </h2>
         <div
           id="comparison-grid"
           class="comparison-grid"
           aria-label="Synchronized layer comparison maps"
           hidden
         ></div>
+        <section
+          class="weather-forecast-panel"
+          id="weather-forecast-panel"
+          aria-label="Daily precipitation map"
+          hidden
+        >
+          <div class="weather-forecast-heading">
+            <div>
+              <span>PRECIPITATION</span>
+              <h2>5 recent days · 3 days forecast</h2>
+            </div>
+            <p id="weather-forecast-status" role="status">Choose an area to load precipitation.</p>
+          </div>
+          <div
+            id="weather-periods"
+            class="weather-periods"
+            role="tablist"
+            aria-label="Precipitation day"
+          ></div>
+          <div id="weather-forecast-map" class="weather-forecast-map"></div>
+          <div class="weather-scale" aria-label="Precipitation intensity legend">
+            <span>Dry</span><i></i><span>Heavier</span>
+          </div>
+        </section>
         <section
           class="satellite-map-bar"
           id="satellite-map-bar"
@@ -976,8 +1003,10 @@
         Pan, zoom, cursor location and selected fire locations are shared.
         Each panel has its own legend, opacity and loading status. Satellite
         imagery appears only on the FIRMS panel. Choose <strong>Single map</strong>
-        under Map layout to overlay layers instead. Precipitation, hazard and
-        recovery layers always use the single map.
+        under Map layout to overlay layers instead. In Prediction,
+        precipitation opens a synchronized split map with five recent daily
+        totals and three forecast days. Hazard and recovery remain single-map
+        layers.
       </p>
       <dl>
         <dt>Fire detections · NASA FIRMS</dt>
@@ -1030,7 +1059,8 @@
         <dd>
           GWIS supplies near-real-time burned area and vegetation fuel. SLIM
           land cover uses the year nearest your observation period.
-          Precipitation uses the selected window ending on your “To” date.
+          Prediction precipitation shows five recent UTC daily totals and the
+          next three forecast days from Open-Meteo.
         </dd>
       </dl>
       <p class="help-note">
@@ -1048,5 +1078,6 @@
     <script src="/static/scenarios.js"></script>
     <script src="/static/scenario-map.js"></script>
     <script src="/static/map.js"></script>
+    <script src="/static/weather/precipitation-forecast-map.js"></script>
   </body>
 </html>
