@@ -138,8 +138,8 @@ The root URL (`/`) introduces four workflows from the EWS brief. Each opens the
 existing map design with scenario-specific guidance and layer defaults:
 
 - `/map?scenario=prevention`: Prevention & preparedness; 2025 hazard index and districts.
-- `/map?scenario=response`: Detection; FIRMS detections and districts, preserving the original workflow.
-- `/map?scenario=prediction`: Prediction; FIRMS ignition points with a 3–7 day weather-driven propagation forecast and optional landscape context.
+- `/map?scenario=response`: Detection; FIRMS detections, districts, and optional land cover.
+- `/map?scenario=prediction`: Prediction; fixed to MGRS tile 36LUM plus a 25 km buffer, with FIRMS ignition points, a 3–7 day weather-driven propagation forecast, FWI, burned area, vegetation fuel, and optional landscape context.
 - `/map?scenario=restoration`: Restoration & adaptation; burned area, land cover and districts.
 
 `/map` and unknown scenario values default to detection. The header's
@@ -222,8 +222,9 @@ on the same date. Selecting a marker renders that collection and highlights its
 Sentinel-2 or Landsat source control. The source controls are shortcuts to the
 closest available acquisition from that mission. The closest acquisition
 overall is selected initially. The results panel provides platform and scene-cloud metadata,
-True-colour/SWIR controls, and image opacity. Sentinel-2 SWIR uses B12/B11/B04;
-Landsat OLI SWIR uses B07/B06/B04. The default image uses a 5 km radius
+True-colour/SWIR controls, a Sentinel-2 B08/B04/B03 false-colour option, and
+image opacity. Sentinel-2 SWIR uses B12/B11/B04; Landsat OLI SWIR uses
+B07/B06/B04. The default image uses a 5 km radius
 (approximately 10 × 10 km) and a Results-panel coverage slider can expand it
 to a 50 km radius (approximately 100 × 100 km) without changing the selected
 acquisition or display style. Every extent is rendered at 768 × 768 pixels, so
@@ -254,9 +255,9 @@ uncertainty about its scope.
 ### Environmental context and future scope
 
 Environmental context follows the scenario brief: prevention provides land
-cover; detection provides numerical FWI, land cover, burned area, and vegetation
-fuel; prediction provides burned area, environmental context, and precipitation;
-restoration provides burned area and land cover. District
+cover; detection provides land cover; prediction provides numerical FWI, burned
+area, vegetation fuel, land cover, and precipitation; restoration provides burned
+area and land cover. District
 boundaries remain the common reporting reference. Ward-level units, controls,
 endpoints, and summaries are intentionally out of scope at this stage.
 
@@ -300,11 +301,10 @@ visual layout and real tile review.
   (override with `RECOVERY_CACHE_DIR`).
 
 - `burnscar/<year>/SLIM_BURN_MASK_<start>_<end>_WGS84_cog.tif`: monthly and
-  full-year SLIM burned-area masks (value `1` = burned). In detection the layer
-  is on by default and shows the burned-area mask for the month preceding the
-  selected period end; in restoration it is fixed to the 2025 yearly composite
-  with no period selector. Detection offers recent UTC windows, a 2026 month
-  picker, and a custom range which drive the FIRMS fire query. Rendered as a single ember tone with opacity
+  full-year SLIM burned-area masks (value `1` = burned). Prediction offers a
+  monthly mask driven by the selected period end or the 2025 yearly composite;
+  restoration is fixed to the 2025 yearly composite with no period selector.
+  Rendered as a single ember tone with opacity
   control. Cached in `.cache/burnscars` (override with `BURN_CACHE_DIR`).
 
 Routes: `/api/hazard/style`, `/api/hazard/tiles/{z}/{x}/{y}.png`,
@@ -324,7 +324,7 @@ Run offline GIS/API checks with
 
 ### Numerical Fire Weather Index
 
-Detection displays FWI across the selected WGS84 extent and reports
+Prediction displays FWI across the selected WGS84 extent and reports
 a dimensionless numerical value at its centre. `/api/fire-weather-index` routes
 today and the previous six UTC calendar days to the GWIS `ecmwf.query` WMS
 `GetFeatureInfo` endpoint for that centre value. The area layer uses the

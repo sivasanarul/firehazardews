@@ -234,6 +234,20 @@ select {
   font-size: 12px;
   color-scheme: dark;
 }
+#region[data-fixed-area="true"] {
+  cursor: pointer;
+  opacity: 0.58;
+  color: #c4cec7;
+  background: #52625d;
+  border-color: #ffffff18;
+}
+#region[data-fixed-area="true"]:hover {
+  opacity: 0.72;
+  border-color: #c4cec755;
+}
+.fixed-area-note {
+  margin-top: 7px;
+}
 input[type="date"] {
   padding: 0 6px !important;
   font-size: 11px !important;

@@ -458,12 +458,14 @@ def cdse_acquisitions(
 def cdse_image(
     datetime_utc: str = Query(..., alias="datetime"),
     bbox: str = Query(..., description="west,south,east,north in EPSG:4326"),
-    style: str = Query("true-color"),
+    style: str = Query(
+        "true-color", pattern="^(true-color|swir|false-color)$"
+    ),
     width: int = Query(768, ge=128, le=1536),
     height: int = Query(768, ge=128, le=1536),
     source: str = Query("sentinel-2", pattern="^(sentinel-2|landsat-8-9)$"),
 ) -> Response:
-    """Render a selected Sentinel-2 or Landsat acquisition as a cached PNG."""
+    """Render true-colour, SWIR, or Sentinel-2 B08/B04/B03 false colour."""
     try:
         coordinates = [float(value.strip()) for value in bbox.split(",")]
         image = render_satellite_image(

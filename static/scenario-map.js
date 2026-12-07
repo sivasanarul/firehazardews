@@ -37,21 +37,23 @@
   document.getElementById("fire-display").value = "fires";
   document.getElementById("show-fire").checked =
     scenario.id === "response" || scenario.id === "prediction";
-  document.getElementById("fwi-card").hidden = scenario.id !== "response";
+  const fwiCard = document.getElementById("fwi-card");
+  fwiCard.hidden = scenario.id !== "prediction";
+  document.getElementById("show-fwi").checked = false;
   for (const id of scenario.defaults)
     document.getElementById(id).checked = true;
   document.getElementById("hazard-card").hidden = scenario.id !== "prevention";
   // SLIM recovery status is the primary (top) layer in restoration.
   const recoveryCard = document.getElementById("recovery-card");
   recoveryCard.hidden = scenario.id !== "restoration";
-  // SLIM burned area is available after prevention and is grouped with the
+  // Burned area belongs to prediction and restoration and is grouped with the
   // optional environmental context outside the restoration primary layer.
   const contextSettings = document.querySelector(".context-settings");
   const burnCard = document.getElementById("burn-card");
-  // Vegetation fuel supports detection and prediction; precipitation supports
-  // prediction only. Land cover remains available in every scenario.
+  // Vegetation fuel and precipitation support prediction only. Land cover
+  // remains available in every scenario.
   for (const [id, scenarios] of [
-    ["show-fuel", ["response", "prediction"]],
+    ["show-fuel", ["prediction"]],
     ["show-precip-heatmap", ["prediction"]],
   ]) {
     const input = document.getElementById(id);
@@ -60,7 +62,8 @@
     input.checked = false;
     card.hidden = !scenarios.includes(scenario.id);
   }
-  if (scenario.id === "prevention") {
+  if (scenario.id === "prevention" || scenario.id === "response") {
+    document.getElementById("show-burn").checked = false;
     burnCard.hidden = true;
   } else {
     burnCard.hidden = false;
@@ -83,6 +86,32 @@
     if (useMap) useMap.hidden = true;
     const coordinates = document.querySelector("#area-step .coordinates");
     if (coordinates) coordinates.hidden = true;
+  }
+  if (scenario.fixedArea) {
+    const region = document.getElementById("region");
+    const option = document.createElement("option");
+    option.value = "fixed";
+    option.textContent = scenario.fixedArea.label;
+    region.replaceChildren(option);
+    region.value = "fixed";
+    region.dataset.fixedArea = "true";
+    region.setAttribute("aria-readonly", "true");
+    region.setAttribute(
+      "aria-description",
+      "This monitoring area is fixed. Activate it to focus the map on 36LUM and its 25 kilometre buffer.",
+    );
+    region.title = "Focus map on 36LUM + 25 km buffer";
+    document.getElementById("bbox").value = scenario.fixedArea.bbox;
+    document.getElementById("district-field").hidden = true;
+    document.getElementById("use-map").hidden = true;
+    document.querySelector("#area-step .coordinates").hidden = true;
+    document.querySelector("#area-step .settings-group-heading p").textContent =
+      "Fixed monitoring extent.";
+    const note = document.createElement("p");
+    note.className = "field-note fixed-area-note";
+    note.textContent =
+      "Fixed for Prediction: MGRS tile 36LUM and the surrounding 25 km buffer.";
+    region.after(note);
   }
   const referenceNote = document.createElement("p");
   referenceNote.className = "field-note";
@@ -162,11 +191,18 @@
       precipitationCard.querySelector(".layer-heading")?.after(note);
     }
   }
-  if (scenario.id !== "response") {
+  const contextNote = document.querySelector(".context-settings > .field-note");
+  if (scenario.id === "response" && contextNote)
+    contextNote.textContent =
+      "Add land cover for context. District boundaries remain the reporting reference.";
+  else if (scenario.id === "prediction" && contextNote)
+    contextNote.textContent =
+      "Add burned area, land cover, vegetation fuel, and rainfall for prediction context.";
+  if (scenario.id !== "prediction") {
     document.getElementById("show-fwi").disabled = true;
     document.getElementById("fwi-date").disabled = true;
-    document.querySelector(".context-settings > .field-note").textContent =
-      "Add landscape and rainfall layers for context.";
+    if (contextNote && scenario.id !== "response")
+      contextNote.textContent = "Add landscape layers for context.";
     document.getElementById("loaded-period").textContent =
       scenario.id === "prevention"
         ? "Choose an area to explore the landscape."

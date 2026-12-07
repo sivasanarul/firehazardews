@@ -38,22 +38,19 @@ window.SLIM_SCENARIOS = [
     short: "Detection",
     phase: "During the fire",
     description:
-      "Locate satellite fire detections, explore burned areas and understand the surrounding landscape.",
+      "Locate satellite fire detections and understand the surrounding land cover.",
     question: "Where is fire activity?",
     icon: "beacon",
     available: [
       "FIRMS fire detections",
-      "Numerical Fire Weather Index",
       "District boundaries",
-      "Burned area (SLIM · monthly & yearly)",
       "Land cover",
-      "Vegetation fuel",
     ],
     future: [
       ["Ground sensors", "Complement satellite observations", "Concept"],
     ],
-    defaults: ["show-districts", "show-burn"],
-    note: "Detect fires using a recent, monthly, or custom period and overlay the burned-area mask preceding the selected period. Add environmental context as needed; ground sensors are a future feature.",
+    defaults: ["show-districts"],
+    note: "Detect fires using a recent, monthly, or custom period, with district boundaries and optional land-cover context. Ground sensors are a future feature.",
   },
   {
     id: "prediction",
@@ -68,6 +65,7 @@ window.SLIM_SCENARIOS = [
     available: [
       "FIRMS fire detections",
       "Weather-driven fire propagation forecast",
+      "Numerical Fire Weather Index",
       "District boundaries",
       "Burned area (SLIM · monthly & yearly)",
       ...ENVIRONMENTAL_CONTEXT,
@@ -80,7 +78,13 @@ window.SLIM_SCENARIOS = [
       ],
     ],
     defaults: ["show-fire", "show-districts"],
-    note: "Select a FIRMS detection to forecast a weather-driven spread envelope for the next 3–7 days. Add burned area, fuel, land cover, and precipitation for context. Risk prediction remains planned.",
+    fixedArea: {
+      label: "36LUM + 25 km buffer",
+      // 36LUM (EPSG:32736: E 300–400 km, N 8,600–8,700 km),
+      // expanded by 25 km and transformed to a WGS 84 query extent.
+      bbox: "30.926531,-12.889347,32.312213,-11.526451",
+    },
+    note: "Select a FIRMS detection to forecast a weather-driven spread envelope for the next 3–7 days. Add Fire Weather Index, burned area, fuel, land cover, and precipitation for context. Risk prediction remains planned.",
   },
   {
     id: "restoration",

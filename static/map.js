@@ -7,13 +7,21 @@
   const supportsFire =
     scenario?.id === "response" || scenario?.id === "prediction";
   const supportsSatellite = scenario?.id === "response";
+  const supportsFwi = scenario?.id === "prediction";
   const supportsPropagation = scenario?.id === "prediction";
   // Prevention observes a fixed 2025 hazard index and restoration a fixed 2025
   // recovery/burn status, so their wizards skip the Dates step entirely.
   const skipsDates =
     scenario?.id === "prevention" || scenario?.id === "restoration";
   const stepSequence = skipsDates ? [0, 2] : [0, 1, 2];
-  const defaultBbox = "21.9,-18.1,33.8,-8.2";
+  const defaultBbox = scenario?.fixedArea?.bbox || "21.9,-18.1,33.8,-8.2";
+  const areaLabel = () =>
+    scenario?.fixedArea?.label ||
+    ($("region").value === "zambia"
+      ? "Zambia"
+      : $("region").value === "district"
+        ? $("district").value || "District"
+        : "Custom area");
   let busy = false;
   let settingsDirty = false;
   let loaded = null;
@@ -61,6 +69,10 @@
     guidance[2].hint =
       "Load the selected landscape layers. Future modules are preview only.";
   }
+  if (scenario?.fixedArea) {
+    guidance[0].title = "Prediction area";
+    guidance[0].description = `${scenario.fixedArea.label} is fixed for this scenario.`;
+  }
   if (skipsDates) {
     guidance[0].next = "Continue to layers";
     const layersLink = $("layers-step-link");
@@ -104,11 +116,7 @@
     if (!fullControls) return;
     setText(
       "header-area",
-      $("region").value === "zambia"
-        ? "Zambia"
-        : $("region").value === "district"
-          ? $("district").value || "District"
-          : "Custom area",
+      areaLabel(),
     );
     const start = $("start").value;
     const end = $("end").value;
@@ -230,12 +238,7 @@
         `Back to ${stepSequence[position - 2] === 0 ? "area" : "dates"}`,
       );
     if (index === 2) {
-      const area =
-        $("region").value === "zambia"
-          ? "Zambia"
-          : $("region").value === "district"
-            ? $("district").value || "District"
-            : "Custom area";
+      const area = areaLabel();
       setText(
         "setup-summary",
         skipsDates
@@ -451,7 +454,7 @@
     burn: "Burned area",
     land: "Land cover",
     fuel: "Vegetation fuel",
-    "burn-land": "Burned area & Land cover",
+    "burn-land": "Land cover",
   };
   const comparisonOpacityInputs = {
     fwi: "fwi-opacity",
@@ -978,6 +981,10 @@
   form.addEventListener("change", dirty);
   $("region").addEventListener("change", async () => {
     const value = $("region").value;
+    if (scenario?.fixedArea) {
+      updateArea(true);
+      return;
+    }
     $("district-field").hidden = value !== "district";
     if (value === "zambia") {
       $("bbox").value = defaultBbox;
@@ -994,6 +1001,14 @@
       $("use-map")?.click();
     }
   });
+  if (scenario?.fixedArea) {
+    $("region").addEventListener("click", () => updateArea(true));
+    $("region").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      updateArea(true);
+    });
+  }
   $("district").addEventListener("change", () => {
     selectDistrict($("district").value);
   });
@@ -1208,6 +1223,7 @@
     start.setUTCDate(start.getUTCDate() - 6);
     $("start").value = utcDateValue(start);
     $("end").value = utcDateValue(end);
+    $("fwi-date").value = $("end").value;
     $("start").max = todayValue();
     $("end").max = todayValue();
     refreshHeaderContext();
@@ -1229,10 +1245,10 @@
     const fire = supportsFire && $("show-fire").checked;
     $("fire-display").disabled = !fire || busy || supportsPropagation;
     $("sensor").disabled = !fire || busy;
-    $("show-fwi").disabled = !supportsSatellite || busy;
+    $("show-fwi").disabled = !supportsFwi || busy;
     $("fwi-date").disabled =
-      !supportsSatellite || !$("show-fwi").checked || busy;
-    $("fwi-date").required = supportsSatellite && $("show-fwi").checked;
+      !supportsFwi || !$("show-fwi").checked || busy;
+    $("fwi-date").required = supportsFwi && $("show-fwi").checked;
     $("event-note").hidden = $("fire-display").value !== "events";
     for (const id of toggles) {
       const input = $(id);
@@ -1705,6 +1721,32 @@
         ? "Sentinel-2 + Landsat 8/9"
         : "Sentinel-2";
   }
+  function satelliteStyleLabel(style = satelliteStyle) {
+    if (style === "swir") return "SWIR";
+    if (style === "false-color") return "False colour · B8/B4/B3";
+    return "True colour";
+  }
+  function selectSatelliteStyle(style) {
+    satelliteStyle = style;
+    for (const option of document.querySelectorAll("[data-satellite-style]"))
+      option.classList.toggle(
+        "active",
+        option.dataset.satelliteStyle === satelliteStyle,
+      );
+  }
+  function updateSatelliteStyleAvailability(acquisition) {
+    const supportsFalseColor = acquisition?.source === "sentinel-2";
+    for (const option of document.querySelectorAll(
+      '[data-satellite-style="false-color"]',
+    )) {
+      option.disabled = !supportsFalseColor;
+      option.title = supportsFalseColor
+        ? "Sentinel-2 false colour using B8/B4/B3"
+        : "B8/B4/B3 false colour is available for Sentinel-2 acquisitions";
+    }
+    if (!supportsFalseColor && satelliteStyle === "false-color")
+      selectSatelliteStyle("true-color");
+  }
   function acquisitionLabel(acquisition) {
     const platform = String(acquisition.platform || "").toLowerCase();
     if (platform === "landsat-8") return "Landsat 8";
@@ -1808,6 +1850,7 @@
   function showSatelliteAcquisition(acquisition) {
     if (!satelliteBbox) return;
     selectedAcquisition = acquisition;
+    updateSatelliteStyleAvailability(acquisition);
     highlightSatelliteSource(acquisition.source);
     setText("satellite-map-date", satelliteDate(acquisition.datetime));
     renderSatelliteTimeline();
@@ -1833,7 +1876,7 @@
     overlay.on("load", () => {
       setText(
         "satellite-status",
-        `${acquisitionLabel(acquisition)} · ${satelliteDate(acquisition.datetime)} · ${satelliteStyle === "swir" ? "SWIR" : "True colour"}${acquisition.cloud_cover == null ? "" : ` · ${Math.round(acquisition.cloud_cover)}% scene cloud`}`,
+        `${acquisitionLabel(acquisition)} · ${satelliteDate(acquisition.datetime)} · ${satelliteStyleLabel()}${acquisition.cloud_cover == null ? "" : ` · ${Math.round(acquisition.cloud_cover)}% scene cloud`}`,
       );
     });
     overlay.on("error", () => {
@@ -1929,12 +1972,8 @@
   );
   for (const button of document.querySelectorAll("[data-satellite-style]")) {
     button.addEventListener("click", () => {
-      satelliteStyle = button.dataset.satelliteStyle;
-      for (const option of document.querySelectorAll("[data-satellite-style]"))
-        option.classList.toggle(
-          "active",
-          option.dataset.satelliteStyle === satelliteStyle,
-        );
+      if (button.disabled) return;
+      selectSatelliteStyle(button.dataset.satelliteStyle);
       if (selectedAcquisition) showSatelliteAcquisition(selectedAcquisition);
     });
   }
@@ -2317,7 +2356,7 @@
     }
     if (has("satellite")) {
       const note = document.createElement("p");
-      note.textContent = `${acquisitionLabel(selectedAcquisition || {})} · ${satelliteStyle === "swir" ? "SWIR" : "True colour"} · ${satelliteCoverageLabel()} · ${Math.round(Number($("satellite-opacity").value))}% opacity`;
+      note.textContent = `${acquisitionLabel(selectedAcquisition || {})} · ${satelliteStyleLabel()} · ${satelliteCoverageLabel()} · ${Math.round(Number($("satellite-opacity").value))}% opacity`;
       container.append(note);
     }
     if (has("fwi") && fwiResult) {

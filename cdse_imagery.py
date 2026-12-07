@@ -34,6 +34,15 @@ function evaluatePixel(s) {
 }
 """
 
+SENTINEL2_FALSE_COLOR_EVALSCRIPT = """//VERSION=3
+function setup() {
+  return { input: ["B08", "B04", "B03", "dataMask"], output: { bands: 4 } };
+}
+function evaluatePixel(s) {
+  return [2.5*s.B08, 2.5*s.B04, 2.5*s.B03, s.dataMask];
+}
+"""
+
 LANDSAT_SWIR_EVALSCRIPT = """//VERSION=3
 function setup() {
   return { input: ["B07", "B06", "B04", "dataMask"], output: { bands: 4 } };
@@ -50,6 +59,7 @@ SOURCE_CONFIG = {
         "evalscripts": {
             "true-color": TRUE_COLOR_EVALSCRIPT,
             "swir": SENTINEL2_SWIR_EVALSCRIPT,
+            "false-color": SENTINEL2_FALSE_COLOR_EVALSCRIPT,
         },
     },
     "landsat-8-9": {
@@ -256,7 +266,10 @@ def render_satellite_image(
     source = _validate_source(source)
     evalscripts = SOURCE_CONFIG[source]["evalscripts"]
     if style not in evalscripts:
-        raise CDSEImageryError("style must be true-color or swir")
+        choices = ", ".join(evalscripts)
+        raise CDSEImageryError(
+            f"style '{style}' for {source} must be one of: {choices}"
+        )
     if not (128 <= width <= 1536 and 128 <= height <= 1536):
         raise CDSEImageryError("image dimensions must be between 128 and 1536 pixels")
     bounds = validate_bbox(bbox)

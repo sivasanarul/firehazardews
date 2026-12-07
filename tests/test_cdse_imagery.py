@@ -176,6 +176,35 @@ class CDSEImageryTests(unittest.TestCase):
             self.assertEqual(request_body["output"]["width"], 512)
             self.assertEqual(len(list(Path(directory).glob("*.png"))), 1)
 
+    def test_sentinel_false_color_uses_b08_b04_b03(self) -> None:
+        client = Mock()
+        client.request.return_value = png_response()
+        with tempfile.TemporaryDirectory() as directory:
+            render_satellite_image(
+                "2026-10-30T09:00:00Z",
+                [27.7, -13.3, 27.9, -13.1],
+                source="sentinel-2",
+                style="false-color",
+                cache_dir=directory,
+                client=client,
+            )
+        evalscript = client.request.call_args.kwargs["json"]["evalscript"]
+        self.assertIn('["B08", "B04", "B03", "dataMask"]', evalscript)
+        self.assertIn("2.5*s.B08", evalscript)
+        self.assertNotIn("B02", evalscript)
+
+    def test_landsat_rejects_sentinel_false_color_style(self) -> None:
+        client = Mock()
+        with self.assertRaisesRegex(CDSEImageryError, "false-color"):
+            render_satellite_image(
+                "2026-10-30T09:00:00Z",
+                [27.7, -13.3, 27.9, -13.1],
+                source="landsat-8-9",
+                style="false-color",
+                client=client,
+            )
+        client.request.assert_not_called()
+
     def test_invalid_render_options_fail_before_request(self) -> None:
         client = Mock()
         with self.assertRaises(CDSEImageryError):

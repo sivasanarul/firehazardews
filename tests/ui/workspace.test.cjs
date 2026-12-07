@@ -572,6 +572,19 @@ test("combined satellite timeline selects and highlights each imagery source", a
       .querySelector('[data-satellite-source="sentinel-2"]')
       .classList.contains("active"),
   );
+  const falseColor = window.document.querySelector(
+    '[data-satellite-style="false-color"]',
+  );
+  assert.equal(falseColor.disabled, false);
+  falseColor.click();
+  await flush();
+  const falseColorImage = layers.filter((layer) => layer.kind === "image").at(-1);
+  const falseColorParams = new URL(
+    falseColorImage.url,
+    "http://localhost",
+  ).searchParams;
+  assert.equal(falseColorParams.get("source"), "sentinel-2");
+  assert.equal(falseColorParams.get("style"), "false-color");
   const landsatButton = timelineButtons.find((button) => button.textContent === "L9");
   landsatButton.click();
   await flush();
@@ -584,6 +597,14 @@ test("combined satellite timeline selects and highlights each imagery source", a
     window.document
       .querySelector('[data-satellite-source="landsat-8-9"]')
       .classList.contains("active"),
+  );
+  assert.ok(
+    [...window.document.querySelectorAll('[data-satellite-style="false-color"]')]
+      .every((button) => button.disabled),
+  );
+  assert.equal(
+    new URL(image.url, "http://localhost").searchParams.get("style"),
+    "true-color",
   );
   assert.match($("satellite-status").textContent, /Landsat 9/);
 
@@ -846,8 +867,8 @@ test("guided setup reveals one decision at a time without loading data", async (
   assert.equal($("layers-step").hidden, false);
   assert.equal($("load").hidden, false);
   assert.equal($("next-step").hidden, true);
-  // The default workspace enables a context layer, so the panel is open.
-  assert.equal($("layers-step").querySelector(".context-settings").open, true);
+  // Detection keeps land cover optional, so the context panel starts closed.
+  assert.equal($("layers-step").querySelector(".context-settings").open, false);
   assert.deepEqual(calls, ["/api/land-cover/style"]);
 });
 
@@ -1136,6 +1157,48 @@ test("prediction loads FIRMS and forecasts spread when a detection is selected",
   assert.ok(layers.some((layer) => layer.kind === "geojson"));
 });
 
+test("prediction fixes the monitoring area to 36LUM with a 25 km buffer", async (t) => {
+  const { window, $, calls, mapCalls, submit } = setup(
+    t,
+    {},
+    { scenario: "prediction" },
+  );
+
+  assert.equal($("region").value, "fixed");
+  assert.equal($("region").disabled, false);
+  assert.equal($("region").getAttribute("aria-readonly"), "true");
+  assert.equal($("region").selectedOptions[0].textContent, "36LUM + 25 km buffer");
+  assert.equal(
+    $("bbox").value,
+    "30.926531,-12.889347,32.312213,-11.526451",
+  );
+  assert.equal($("use-map").hidden, true);
+  assert.equal(
+    window.document.querySelector("#area-step .coordinates").hidden,
+    true,
+  );
+  assert.match(
+    window.document.querySelector(".fixed-area-note").textContent,
+    /36LUM.*25 km/,
+  );
+  const fitsBeforeClick = mapCalls.filter(([name]) => name === "fitBounds").length;
+  $("region").click();
+  assert.equal(
+    mapCalls.filter(([name]) => name === "fitBounds").length,
+    fitsBeforeClick + 1,
+  );
+  await submit();
+  assert.equal($("region").disabled, false);
+  assert.ok(
+    calls.some(
+      (url) =>
+        url.startsWith("/api/fires?") &&
+        new URL(url, "http://localhost").searchParams.get("bbox") ===
+          "30.926531,-12.889347,32.312213,-11.526451",
+    ),
+  );
+});
+
 test("scenario 4 leads with recovery, fixes burned area to 2025, and skips Dates", async (t) => {
   const { $, submit, layers, calls, window, change } = setup(
     t,
@@ -1193,7 +1256,7 @@ test("scenario 4 leads with recovery, fixes burned area to 2025, and skips Dates
 });
 
 test("Detection offers quick, monthly, and custom periods", async (t) => {
-  const { $, submit, layers, calls, window } = setup(
+  const { $, submit, calls, window } = setup(
     t,
     {},
     { scenario: "response" },
@@ -1209,19 +1272,16 @@ test("Detection offers quick, monthly, and custom periods", async (t) => {
   assert.match($("period-note").textContent, /UTC calendar dates/);
   assert.equal($("month-field").hidden, true);
   assert.equal($("dates-step").querySelector(".date-fields").hidden, true);
-  assert.equal($("show-burn").checked, true);
+  assert.equal($("show-burn").checked, false);
   assert.equal($("show-districts").checked, true);
-  assert.equal($("burn-card").hidden, false);
-  assert.ok(window.document.querySelector(".context-settings #burn-card"));
-  // Burned area is the first environmental-context layer, and the panel is
-  // open because a layer inside it is enabled by default.
+  assert.equal($("burn-card").hidden, true);
+  assert.equal($("fwi-card").hidden, true);
+  assert.equal($("show-fuel").closest(".layer-card").hidden, true);
+  assert.equal($("show-land-cover").closest(".layer-card").hidden, false);
+  // Land cover is Detection's only optional context layer, so the panel starts
+  // closed until it is selected.
   const context = window.document.querySelector(".context-settings");
-  assert.equal(context.querySelector(".layer-card"), $("burn-card"));
-  assert.equal(context.open, true);
-  assert.equal(
-    $("burn-card").querySelector(".toggle-label span").textContent,
-    "Burned area",
-  );
+  assert.equal(context.open, false);
   // Selecting a month reveals the picker and drives the fire query.
   window.document.querySelector('[data-period-mode="month"]').click();
   assert.equal($("month-field").hidden, false);
@@ -1231,27 +1291,13 @@ test("Detection offers quick, monthly, and custom periods", async (t) => {
   assert.equal($("start").value, `${lastMonth2026()}-01`);
   await submit();
   assert.ok(calls.some((url) => url.includes(`start=${lastMonth2026()}-01`)));
-  // The burned-area raster is the month before the selected month.
-  let [year, month] = lastMonth2026().split("-").map(Number);
-  month -= 1;
-  if (month === 0) {
-    month = 12;
-    year -= 1;
-  }
-  const previous = `${year}-${String(month).padStart(2, "0")}`;
-  assert.ok(
-    layers.some(
-      (layer) =>
-        layer.url?.includes(`/api/burn/tiles/`) &&
-        layer.url.includes(`period=${previous}`),
-    ),
-  );
+  assert.equal(calls.some((url) => url.startsWith("/api/burn/")), false);
   window.document.querySelector('[data-period-mode="custom"]').click();
   assert.equal($("month-field").hidden, true);
   assert.equal($("custom-period-fields").hidden, false);
 });
 
-test("detection loads numerical FWI at the selected extent centre", async (t) => {
+test("prediction loads numerical FWI at the selected extent centre", async (t) => {
   const result = {
     date: "2026-10-13",
     location: { longitude: 27.85, latitude: -13.15 },
@@ -1270,7 +1316,7 @@ test("detection loads numerical FWI at the selected extent centre", async (t) =>
   const { $, change, submit, calls, layers } = setup(
     t,
     { "/api/fire-weather-index": result },
-    { scenario: "response" },
+    { scenario: "prediction" },
   );
   assert.equal($("fwi-card").hidden, false);
   change("show-fwi", true);
@@ -1280,9 +1326,12 @@ test("detection loads numerical FWI at the selected extent centre", async (t) =>
   assert.ok(request);
   const params = new URL(request, "http://localhost").searchParams;
   assert.equal(params.get("date"), result.date);
-  assert.equal(Number(params.get("longitude")), 27.85);
-  assert.equal(Number(params.get("latitude")), -13.15);
-  assert.equal(params.get("bbox"), "21.9,-18.1,33.8,-8.2");
+  assert.ok(Math.abs(Number(params.get("longitude")) - 31.619372) < 1e-10);
+  assert.ok(Math.abs(Number(params.get("latitude")) + 12.207899) < 1e-10);
+  assert.equal(
+    params.get("bbox"),
+    "30.926531,-12.889347,32.312213,-11.526451",
+  );
   assert.equal($("fwi-status").textContent, "Available");
   assert.match($("fwi-value").textContent, /12.4.*dimensionless/);
   assert.equal($("fwi-source").textContent, "GWIS numerical FWI");
@@ -1309,7 +1358,7 @@ test("queued EWDS FWI is shown as pending without a point marker", async (t) => 
         message: "EWDS download is queued or processing.",
       },
     },
-    { scenario: "response" },
+    { scenario: "prediction" },
   );
   change("show-fire", false);
   change("show-burn", false);
@@ -1342,14 +1391,17 @@ test("available EWDS FWI displays the numerical grid over the selected extent", 
   const { $, change, submit, layers } = setup(
     t,
     { "/api/fire-weather-index": result },
-    { scenario: "response" },
+    { scenario: "prediction" },
   );
   change("show-fwi", true);
   change("fwi-date", result.date);
   await submit();
   const image = layers.find((layer) => layer.kind === "image");
   assert.equal(image.url, result.raster_url);
-  assert.deepEqual(image.bounds, [[-18.1, 21.9], [-8.2, 33.8]]);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(image.bounds)),
+    [[-18.1, 21.9], [-8.2, 33.8]],
+  );
   assert.match($("fwi-statistics").textContent, /1,200 cells.*min 1.*mean 9.2.*max 23/);
   assert.equal($("fwi-sampled-location").textContent, "-13.2500, 27.7500");
   assert.match($("legend-content").textContent, /1.*Lower.*23.*Higher/);
@@ -1496,7 +1548,7 @@ test("an unknown scenario safely falls back to the original detection workflow",
   const { window, $ } = setup(t, {}, { scenario: "unknown" });
   assert.equal(window.document.body.dataset.scenario, "response");
   assert.equal($("show-fire").checked, true);
-  assert.equal($("selected-count").textContent, "3 selected");
+  assert.equal($("selected-count").textContent, "2 selected");
 });
 
 test("cycle and cards respond to pointer and keyboard focus without changing navigation", (t) => {
@@ -1708,7 +1760,7 @@ test("comparison panels report individual source and tile errors", async (t) => 
   assert.equal(statuses[0].dataset.state, "ready");
 });
 
-test("prediction keeps scenario-two layer comparison beside precipitation", async (t) => {
+test("prediction keeps its layer comparison beside precipitation", async (t) => {
   const { change, submit, $ } = setup(
     t,
     { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
@@ -1720,6 +1772,12 @@ test("prediction keeps scenario-two layer comparison beside precipitation", asyn
   await submit();
   assert.equal($("comparison-grid").hidden, false);
   assert.equal($("map-view").disabled, false);
+  assert.deepEqual(
+    [...$("comparison-grid").querySelectorAll("h3")].map(
+      (title) => title.textContent,
+    ),
+    ["FIRMS fire activity", "Land cover"],
+  );
   assert.equal($("weather-forecast-panel").hidden, false);
 });
 
@@ -1742,22 +1800,18 @@ test("the FWI area layer gets its own synchronized comparison panel", async (t) 
       "/api/fire-weather-index": fwi,
       "/api/land-cover/selection": { year: 2024, resolution_m: 10 },
     },
-    { scenario: "response" },
+    { scenario: "prediction" },
   );
   change("show-fwi", true);
-  change("show-burn", true);
-  change("show-land-cover", true);
   await submit();
   assert.equal($("comparison-grid").hidden, false);
-  assert.ok($("comparison-grid").classList.contains("count-4"));
+  assert.ok($("comparison-grid").classList.contains("count-2"));
   const titles = [...$("comparison-grid").querySelectorAll("h3")].map(
     (title) => title.textContent,
   );
   assert.deepEqual(titles, [
     "FIRMS fire activity",
     "Fire Weather Index",
-    "Burned area",
-    "Land cover",
   ]);
   const image = layers.find((layer) => layer.url === fwi.raster_url);
   assert.equal(image.target, maps[2]);

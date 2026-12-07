@@ -7,15 +7,15 @@ This feature enhancement allows the Fire explorer map to intelligently combine B
 ## Behavior
 
 ### Single Layer Selection
-- **Burned Area only**: Shows in a single comparison map with its own title "Burned area & Land cover"
-- **Land Cover only**: Shows in a single comparison map with its own title "Burned area & Land cover"
+- **Burned Area only**: Shows in a single comparison map titled "Land cover"
+- **Land Cover only**: Shows in a single comparison map titled "Land cover"
 - **Both Burned Area and Land Cover**: Shows both layers in a single combined comparison map
 
 ### Multiple Layer Selection
 When burned area and/or land cover are selected along with other layers:
-- **Burned Area + Fire**: Two maps - one for Fire, one for Burned area & Land cover
-- **Land Cover + FWI**: Two maps - one for FWI, one for Burned area & Land cover  
-- **Burned Area + Land Cover + Fire + FWI**: Four maps - Fire, FWI, Vegetation fuel, Burned area & Land cover
+- **Burned Area + Fire**: Two maps - one for Fire, one titled Land cover
+- **Land Cover + FWI**: Two maps - one for FWI, one titled Land cover
+- **Burned Area + Land Cover + Fire + FWI**: Four maps - Fire, FWI, Vegetation fuel, Land cover
 - **Other layers** (Fire, FWI, Vegetation fuel, etc.): Continue to get their own individual maps
 
 ## Key Features
@@ -61,7 +61,7 @@ For the combined burned area & land cover map:
 - Maintains proper ordering with other layers (fire, fwi, fuel)
 
 #### 2. **Comparison Titles** (line 449)
-- Added entry: `"burn-land": "Burned area & Land cover"`
+- Added entry: `"burn-land": "Land cover"`
 
 #### 3. **datasetMap() function** (lines 458-463)
 - Updated to route both "burn" and "land" layer requests to the shared "burn-land" comparison map
@@ -92,7 +92,7 @@ For the combined burned area & land cover map:
    - Checks "Burned area" and/or "Land cover" checkboxes in the Layers step
 
 2. **Map layout automatically adjusts**:
-   - If only one is selected or both are selected, they appear as a single map tile labeled "Burned area & Land cover"
+   - If only one is selected or both are selected, they appear as a single map tile labeled "Land cover"
    - Other selected layers appear in separate map tiles
 
 3. **User interacts with the combined map**:
@@ -114,12 +114,12 @@ For the combined burned area & land cover map:
 
 ## Testing Scenarios
 
-✓ Both burned area and land cover selected → Single "Burned area & Land cover" map
-✓ Only burned area selected → Single "Burned area & Land cover" map  
-✓ Only land cover selected → Single "Burned area & Land cover" map
-✓ Burned area + Fire → Two maps (Fire and Burned area & Land cover)
-✓ Land cover + FWI → Two maps (FWI and Burned area & Land cover)
-✓ Burned area + Land cover + Fire → Two maps (Fire and Burned area & Land cover)
+✓ Both burned area and land cover selected → Single "Land cover" map
+✓ Only burned area selected → Single "Land cover" map
+✓ Only land cover selected → Single "Land cover" map
+✓ Burned area + Fire → Two maps (Fire and Land cover)
+✓ Land cover + FWI → Two maps (FWI and Land cover)
+✓ Burned area + Land cover + Fire → Two maps (Fire and Land cover)
 ✓ All 5 layers + incompatible layer → Falls back to single map mode
 ✓ Opacity controls in comparison panel sync with sidebar controls
 ✓ Pan/zoom sync works across all maps including the combined one
