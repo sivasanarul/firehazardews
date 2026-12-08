@@ -67,8 +67,9 @@ under `.cache/landcover`. Set `LANDCOVER_CACHE_DIR` to override it.
 The land-cover opacity slider changes the displayed opacity from 0–100%
 without requesting new tiles.
 
-Enable `Vegetation fuel` to overlay the GWIS `fuel_map` WMS layer. The API
-validates the layer name and caches valid PNG responses under
+Enable `Vegetation fuel` to overlay the GWIS `fuel_map` WMS layer. Its legend
+shows the 15 categorical source colours published by GWIS. The API validates
+the layer name and caches valid PNG responses under
 `.cache/gwis_fuel`. Set `FUEL_CACHE_DIR` to override that location.
 
 Land-cover class values, labels, and RGBA colors are read from
@@ -140,8 +141,8 @@ existing map design with scenario-specific guidance and layer defaults:
 
 - `/map?scenario=prevention`: Prevention & preparedness; 2025 hazard index and districts.
 - `/map?scenario=response`: Detection; FIRMS detections, districts, and optional land cover.
-- `/map?scenario=prediction`: Prediction; fixed to Mpika and Lavushimanda districts in Muchinga Province, with FIRMS ignition points restricted to those districts, a 3–7 day weather-driven propagation forecast, district-masked FWI, burned area, vegetation fuel, and optional landscape context.
-- `/map?scenario=restoration`: Restoration & adaptation; burned area, land cover and districts.
+- `/map?scenario=prediction`: Prediction; fixed to Mpika and Lavushimanda districts in Muchinga Province, with FIRMS ignition points restricted to those districts, a 3–7 day weather-driven propagation forecast, district-masked FWI, vegetation fuel, and optional landscape context.
+- `/map?scenario=restoration`: Restoration & adaptation; fixed to MGRS tile 36LUM with synchronized monthly burned-area and recovery-status COGs, plus land cover and districts.
 
 `/map` and unknown scenario values default to detection. The header's
 **All scenarios** link returns to the landing page. No observation data loads until
@@ -256,14 +257,14 @@ uncertainty about its scope.
 ### Environmental context and future scope
 
 Environmental context follows the scenario brief: prevention provides land
-cover; detection provides land cover; prediction provides normalized dekadal FWI, burned
-area, vegetation fuel, land cover, and precipitation; restoration provides burned
+cover; detection provides land cover; prediction provides normalized dekadal FWI,
+vegetation fuel, land cover, and precipitation; restoration provides burned
 area and land cover. District
 boundaries remain the common reporting reference. Ward-level units, controls,
 endpoints, and summaries are intentionally out of scope at this stage.
 
-Prediction reuses Detection's synchronized comparison layout for FIRMS, burned
-area, land cover, and vegetation fuel. Enabling precipitation adds a synchronized
+Prediction reuses Detection's synchronized comparison layout for FIRMS, FWI,
+land cover, and vegetation fuel. Enabling precipitation adds a synchronized
 split panel with five recent UTC daily totals and three forecast days. The data
 comes from Open-Meteo through `/api/weather/precipitation-forecast` and is cached
 under `.cache/weather` (override with `WEATHER_CACHE_DIR`).
@@ -295,18 +296,14 @@ visual layout and real tile review.
   as supplied. Hover or click for names; boundaries do not create fire results
   or district-level hazard statistics.
 
-- `recovery/SLIM_RECOVERY_STATUS_20250101_20251231_WGS84_cog.tif`: the primary
-  restoration layer. A binary 2025 raster (value `1` = recovered cell, `0` =
-  nodata) rendered as a single green tone with opacity control, independent of
-  any observation period. Cached in `.cache/recovery`
-  (override with `RECOVERY_CACHE_DIR`).
+- `recovery_cogs/OPT_<start>_<end>_36LUM_RECOVERY_STATUS_cog.tif`: monthly
+  recovery-status rasters rendered in a single green tone and cached in
+  `.cache/recovery` (override with `RECOVERY_CACHE_DIR`).
 
-- `burnscar/<year>/SLIM_BURN_MASK_<start>_<end>_WGS84_cog.tif`: monthly and
-  full-year SLIM burned-area masks (value `1` = burned). Prediction offers a
-  monthly mask driven by the selected period end or the 2025 yearly composite;
-  restoration is fixed to the 2025 yearly composite with no period selector.
-  Rendered as a single ember tone with opacity
-  control. Cached in `.cache/burnscars` (override with `BURN_CACHE_DIR`).
+- `burnmask_cogs/OPT_<start>_<end>_36LUM_BURN_MASK_filtered_cog.tif`: monthly
+  burned-area masks rendered in a single ember tone and cached in
+  `.cache/burnscars` (override with `BURN_CACHE_DIR`). Scenario 4 pairs these
+  with recovery COGs by month and switches both layers with one slider.
 
 Routes: `/api/hazard/style`, `/api/hazard/tiles/{z}/{x}/{y}.png`,
 `/api/burn/style`, `/api/burn/tiles/{z}/{x}/{y}.png`, `/api/recovery/style`,
@@ -331,12 +328,14 @@ The API lists the S3 objects and reads the date embedded in each filename as
 the dekad end. The selected period's end date chooses the latest available COG
 whose dekad end is on or before that date. Each selected COG is served as
 Web-Mercator tiles without clipping it to the selected map extent, preserving
-only Mpika and Lavushimanda districts in Muchinga Province. The raster values are normalized
-from 0 to 1; the legend maps lower values to lighter colours and higher values
-to darker red.
+only Mpika and Lavushimanda districts in Muchinga Province. The raster values
+are displayed with a fixed 0–0.5 colour stretch; values at or above 0.5 use the
+highest, darkest-red colour.
 
 The separate FWI date control is removed: FWI now follows the Prediction
-period's end date. Tile PNGs are cached under `.cache/fwi_cogs`; set
+period's end date initially. Previous/next controls and an available-dekad
+slider can then step through or animate consecutive FWI COGs; the map legend
+shows the active dekad end. Tile PNGs are cached under `.cache/fwi_cogs`; set
 `FWI_COG_CACHE_DIR` to override the cache directory. The object's S3 ETag
 versions the browser, tile, and source caches so a newly selected replacement
 COG does not reuse tiles from the previous object. If no COG exists on or

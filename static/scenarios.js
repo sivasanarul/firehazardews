@@ -67,7 +67,6 @@ window.SLIM_SCENARIOS = [
       "Weather-driven fire propagation forecast",
       "Normalized dekadal FWI raster",
       "District boundaries",
-      "Burned area (SLIM · monthly & yearly)",
       ...ENVIRONMENTAL_CONTEXT,
     ],
     future: [
@@ -82,8 +81,10 @@ window.SLIM_SCENARIOS = [
       label: "Mpika + Lavushimanda",
       // Combined WGS84 bounds of Mpika and Lavushimanda in Muchinga Province.
       bbox: "30.871896,-13.435007,32.598708,-11.153688",
+      description: "Mpika and Lavushimanda districts in Muchinga Province",
+      note: "Fixed for Prediction: Mpika and Lavushimanda districts in Muchinga Province.",
     },
-    note: "Select a FIRMS detection to forecast a weather-driven spread envelope for the next 3–7 days. Add normalized dekadal FWI, burned area, dry fuel, land cover, and precipitation for context. Risk prediction remains planned.",
+    note: "Select a FIRMS detection to forecast a weather-driven spread envelope for the next 3–7 days. Add normalized dekadal FWI, vegetation fuel, land cover, and precipitation for context. Risk prediction remains planned.",
   },
   {
     id: "restoration",
@@ -96,8 +97,8 @@ window.SLIM_SCENARIOS = [
     question: "How does the landscape recover?",
     icon: "leaf",
     available: [
-      "Recovery status · 2025",
-      "Burned area · 2025",
+      "Monthly recovery status · 36LUM",
+      "Monthly burned area · 36LUM",
       "District boundaries",
       "Land cover",
     ],
@@ -109,6 +110,12 @@ window.SLIM_SCENARIOS = [
       ],
     ],
     defaults: ["show-recovery", "show-burn", "show-districts"],
-    note: "Review the 2025 recovery status, burned area, and land cover by district. Pseudo emission is a future concept.",
+    fixedArea: {
+      label: "36LUM",
+      bbox: "31.158465,-12.662595,32.082227,-11.753961",
+      description: "MGRS tile 36LUM",
+      note: "Fixed for Restoration: MGRS tile 36LUM.",
+    },
+    note: "Review monthly recovery status and burned area across MGRS tile 36LUM. Pseudo emission is a future concept.",
   },
 ];

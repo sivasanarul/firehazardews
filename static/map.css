@@ -880,6 +880,45 @@ body.controls-open .satellite-map-bar {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.fwi-timeline {
+  display: grid;
+  gap: 7px;
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.fwi-timeline[hidden] {
+  display: none;
+}
+.fwi-timeline label {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.fwi-timeline output {
+  color: var(--green);
+  font-weight: 600;
+}
+.fwi-timeline-actions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px;
+}
+.restoration-timeline-actions {
+  grid-template-columns: 1fr 1fr;
+}
+.fwi-timeline-actions button {
+  min-height: 32px;
+  padding: 6px 8px;
+  font-size: 9px;
+}
+.fwi-timeline-actions button[aria-pressed="true"] {
+  color: #fff;
+  border-color: var(--orange);
+  background: var(--orange);
+}
 .status-pill[data-status="available"] {
   color: #24603e;
   background: #dceee2;

@@ -14,10 +14,39 @@ GWIS_FUEL_LAYER = "fuel_map"
 GWIS_FUEL_LAYERS = frozenset({GWIS_FUEL_LAYER})
 WEB_MERCATOR_LIMIT = 20_037_508.342789244
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+GWIS_FUEL_LEGEND = (
+    ("#fffb29", "Croplands and mosaic croplands in tropical and sub-tropical biomes"),
+    ("#10cc1a", "Broadleaved or mixed forests in tropical and sub-tropical biomes"),
+    ("#456a8a", "Needleleaved forests in tropical and sub-tropical biomes"),
+    ("#d68100", "Shrublands and grasslands in tropical and sub-tropical biomes"),
+    ("#fffd9e", "Croplands and mosaic croplands in temperate biomes"),
+    ("#8eff3d", "Broadleaved or mixed forests in temperate biomes"),
+    ("#196600", "Needleleaved forests in temperate biomes"),
+    ("#ffb829", "Shrublands and grasslands in temperate biomes"),
+    ("#00eb6b", "Broadleaved or mixed forests in boreal and tundra biomes"),
+    ("#007a27", "Needleleaved forests in boreal and tundra biomes"),
+    ("#ffe2a8", "Shrublands and grasslands in boreal and tundra biomes"),
+    ("#dfff78", "Croplands and mosaic croplands in mediterranean and xeric biomes"),
+    ("#00d6bd", "Broadleaved or mixed forests in mediterranean and xeric biomes"),
+    ("#006154", "Needleleaved forests in mediterranean and xeric biomes"),
+    ("#e89e78", "Shrublands and grasslands in mediterranean and xeric biomes"),
+)
 
 
 class FuelError(RuntimeError):
     """Raised when a GWIS fuel tile cannot be retrieved."""
+
+
+def fuel_style() -> dict:
+    """Return the categorical legend published for the GWIS fuel-map layer."""
+    return {
+        "layer": GWIS_FUEL_LAYER,
+        "source": "GWIS Global Fuelmap",
+        "entries": [
+            {"color": color, "label": label}
+            for color, label in GWIS_FUEL_LEGEND
+        ],
+    }
 
 
 def tile_bbox(x: int, y: int, z: int) -> tuple[float, float, float, float]:

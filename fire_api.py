@@ -29,16 +29,15 @@ try:
         search_satellite_acquisitions,
     )
     from .fire_weather_client import FireWeatherError, FireWeatherUnavailable, failed_fire_weather_result, get_ewds_fwi_raster, get_fire_weather_index, get_gwis_fwi_raster, get_gwis_fwi_tile
-    from .landscape_client import LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
+    from .landscape_client import BURN_COLOR, RECOVERY_COLOR, LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
     from .burned_area_client import BurnedAreaError, get_burned_area_tile
     from .consolidate_15days import consolidate_fire_events
     from .firms_client import FirmsClient, FirmsError, parse_bbox
-    from .fuel_client import FuelError, get_fuel_tile, GWIS_FUEL_LAYER
+    from .fuel_client import FuelError, fuel_style, get_fuel_tile, GWIS_FUEL_LAYER
     from .fwi_cog_client import (
         FwiCogError,
-        FwiCogUnavailable,
         get_fwi_cog_tile,
-        latest_fwi_cog_on_or_before,
+        list_normalized_fwi_cogs,
     )
     from .landcover_client import (
         LandCoverError,
@@ -49,6 +48,7 @@ try:
     )
     from .precipitation_client import PrecipitationError, get_precipitation, get_precipitation_for_tile
     from .fire_propagation import FirePropagationError, build_spread_forecast
+    from .restoration_cog_client import RestorationCogError, get_restoration_tile, list_restoration_months
     from .weather import PrecipitationForecastError, get_precipitation_forecast_map
     from .map_view import read_map_html
     from .qml_style import load_qml_style
@@ -65,16 +65,15 @@ except ImportError:  # Allow: python slim_fire/fire_api.py
         search_satellite_acquisitions,
     )
     from fire_weather_client import FireWeatherError, FireWeatherUnavailable, failed_fire_weather_result, get_ewds_fwi_raster, get_fire_weather_index, get_gwis_fwi_raster, get_gwis_fwi_tile
-    from landscape_client import LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
+    from landscape_client import BURN_COLOR, RECOVERY_COLOR, LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
     from burned_area_client import BurnedAreaError, get_burned_area_tile
     from consolidate_15days import consolidate_fire_events
     from firms_client import FirmsClient, FirmsError, parse_bbox
-    from fuel_client import FuelError, get_fuel_tile, GWIS_FUEL_LAYER
+    from fuel_client import FuelError, fuel_style, get_fuel_tile, GWIS_FUEL_LAYER
     from fwi_cog_client import (
         FwiCogError,
-        FwiCogUnavailable,
         get_fwi_cog_tile,
-        latest_fwi_cog_on_or_before,
+        list_normalized_fwi_cogs,
     )
     from landcover_client import (
         LandCoverError,
@@ -85,6 +84,7 @@ except ImportError:  # Allow: python slim_fire/fire_api.py
     )
     from precipitation_client import PrecipitationError, get_precipitation, get_precipitation_for_tile
     from fire_propagation import FirePropagationError, build_spread_forecast
+    from restoration_cog_client import RestorationCogError, get_restoration_tile, list_restoration_months
     from weather import PrecipitationForecastError, get_precipitation_forecast_map
     from map_view import read_map_html
     from qml_style import load_qml_style
@@ -620,23 +620,42 @@ def fire_weather_index(
 def fire_weather_index_cog_selection(end: date = Query(...)) -> dict:
     """Select the latest normalized dekadal FWI COG ending on or before end."""
     try:
-        cog = latest_fwi_cog_on_or_before(end)
-    except FwiCogUnavailable as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        products = [
+            product
+            for product in list_normalized_fwi_cogs()
+            if product.dekad_end <= end
+        ]
     except FwiCogError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if not products:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No normalized FWI COG is available on or before {end.isoformat()}",
+        )
+    cog = products[-1]
+
+    def raster_url(product) -> str:
+        return (
+            f"/api/fire-weather-index/cogs/{product.dekad_end.isoformat()}"
+            f"/{{z}}/{{x}}/{{y}}.png?scope=prediction"
+            f"&revision={quote(product.revision, safe='')}"
+        )
+
     return {
         "date": cog.dekad_end.isoformat(),
         "end_date": end.isoformat(),
         "status": "available",
         "source": "SLIM normalized dekadal FWI COG",
-        "scale": "normalized 0–1",
+        "scale": "colour scale 0–0.5",
         "coverage": "Mpika and Lavushimanda districts, Muchinga",
-        "raster_url": (
-            f"/api/fire-weather-index/cogs/{cog.dekad_end.isoformat()}"
-            f"/{{z}}/{{x}}/{{y}}.png?scope=prediction"
-            f"&revision={quote(cog.revision, safe='')}"
-        ),
+        "raster_url": raster_url(cog),
+        "timeline": [
+            {
+                "date": product.dekad_end.isoformat(),
+                "raster_url": raster_url(product),
+            }
+            for product in products
+        ],
         "message": (
             f"Showing the latest available dekad ending on or before "
             f"{end.isoformat()}."
@@ -847,6 +866,81 @@ def recovery_metadata() -> JSONResponse:
     return JSONResponse(recovery_style(), headers=RECOVERY_CACHE_HEADERS)
 
 
+@app.get("/api/restoration/timeline")
+def restoration_timeline() -> dict:
+    """List paired monthly 36LUM burn-mask and recovery-status COGs."""
+    try:
+        products = list_restoration_months()
+    except RestorationCogError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    def tile_url(kind: str, product) -> str:
+        cog = product.burn if kind == "burn" else product.recovery
+        return (
+            f"/api/restoration/{kind}/cogs/{product.period}"
+            f"/{{z}}/{{x}}/{{y}}.png?revision={quote(cog.revision, safe='')}"
+        )
+
+    timeline = [
+        {
+            "period": product.period,
+            "start": product.start.isoformat(),
+            "end": product.end.isoformat(),
+            "burn_url": tile_url("burn", product),
+            "recovery_url": tile_url("recovery", product),
+        }
+        for product in products
+    ]
+    return {
+        "status": "available",
+        "coverage": "MGRS tile 36LUM",
+        "selected_period": products[-1].period,
+        "burn_color": BURN_COLOR,
+        "recovery_color": RECOVERY_COLOR,
+        "timeline": timeline,
+    }
+
+
+@app.get(
+    "/api/restoration/{kind}/cogs/{period}/{z}/{x}/{y}.png",
+    include_in_schema=False,
+)
+def restoration_cog_tile(
+    kind: str,
+    period: str,
+    z: int,
+    x: int,
+    y: int,
+    revision: str = Query(..., min_length=1, max_length=128),
+) -> Response:
+    """Render one monthly 36LUM burn or recovery COG tile."""
+    if kind not in {"burn", "recovery"}:
+        raise HTTPException(status_code=404, detail="Unknown restoration product")
+    cache_dir = os.getenv(
+        "BURN_CACHE_DIR" if kind == "burn" else "RECOVERY_CACHE_DIR",
+        ".cache/burnscars" if kind == "burn" else ".cache/recovery",
+    )
+    try:
+        content = get_restoration_tile(
+            kind=kind,
+            period=period,
+            x=x,
+            y=y,
+            z=z,
+            revision=revision,
+            cache_dir=cache_dir,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RestorationCogError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return Response(
+        content=content,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/api/recovery/tiles/{z}/{x}/{y}.png", include_in_schema=False)
 def recovery_tile(z: int, x: int, y: int) -> Response:
     """Render one tile of the 2025 SLIM recovery-status raster."""
@@ -931,6 +1025,12 @@ def land_cover_tile(year: int, z: int, x: int, y: int) -> Response:
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=86400"},
     )
+
+
+@app.get("/api/fuel/style")
+def fuel_map_style() -> dict:
+    """Return the source colour legend for the GWIS global fuel map."""
+    return fuel_style()
 
 
 @app.get("/api/fuel/tiles/{z}/{x}/{y}.png", include_in_schema=False)

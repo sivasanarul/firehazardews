@@ -46,8 +46,7 @@
   // SLIM recovery status is the primary (top) layer in restoration.
   const recoveryCard = document.getElementById("recovery-card");
   recoveryCard.hidden = scenario.id !== "restoration";
-  // Burned area belongs to prediction and restoration and is grouped with the
-  // optional environmental context outside the restoration primary layer.
+  // Burned area is a restoration-only layer.
   const contextSettings = document.querySelector(".context-settings");
   const burnCard = document.getElementById("burn-card");
   // Vegetation fuel and precipitation support prediction only. Land cover
@@ -62,7 +61,7 @@
     input.checked = false;
     card.hidden = !scenarios.includes(scenario.id);
   }
-  if (scenario.id === "prevention" || scenario.id === "response") {
+  if (scenario.id !== "restoration") {
     document.getElementById("show-burn").checked = false;
     burnCard.hidden = true;
   } else {
@@ -98,9 +97,9 @@
     region.setAttribute("aria-readonly", "true");
     region.setAttribute(
       "aria-description",
-      "This monitoring area is fixed. Activate it to focus the map on Mpika and Lavushimanda districts in Muchinga Province.",
+      `This monitoring area is fixed. Activate it to focus the map on ${scenario.fixedArea.description || scenario.fixedArea.label}.`,
     );
-    region.title = "Focus map on Mpika and Lavushimanda";
+    region.title = `Focus map on ${scenario.fixedArea.label}`;
     document.getElementById("bbox").value = scenario.fixedArea.bbox;
     document.getElementById("district-field").hidden = true;
     document.getElementById("use-map").hidden = true;
@@ -109,8 +108,7 @@
       "Fixed monitoring extent.";
     const note = document.createElement("p");
     note.className = "field-note fixed-area-note";
-    note.textContent =
-      "Fixed for Prediction: Mpika and Lavushimanda districts in Muchinga Province.";
+    note.textContent = scenario.fixedArea.note || `Fixed area: ${scenario.fixedArea.label}.`;
     region.after(note);
   }
   const referenceNote = document.createElement("p");
@@ -121,7 +119,7 @@
     document.getElementById("layers-step").append(referenceNote);
   } else if (scenario.id === "restoration") {
     referenceNote.textContent =
-      "District boundaries, the 2025 burned area and the 2025 recovery status are fixed reference layers; they do not depend on an observation period.";
+      "Burned area and recovery status share a monthly 2026 timeline for MGRS tile 36LUM.";
     document.getElementById("layers-step").append(referenceNote);
   } else {
     referenceNote.textContent =
@@ -151,10 +149,11 @@
     if (monthField) monthField.hidden = true;
   }
   if (scenario.id === "restoration") {
-    // Restoration is a fixed 2025 view: no period selection and the burned-area
-    // layer is always the 2025 yearly composite.
+    // Restoration uses one shared monthly timeline for both 36LUM products.
     const burnLabel = document.querySelector("#burn-card .toggle-label span");
-    if (burnLabel) burnLabel.textContent = `Burned area · ${2025}`;
+    if (burnLabel) burnLabel.textContent = "Monthly burned area · 36LUM";
+    const recoveryLabel = document.querySelector("#recovery-card .toggle-label span");
+    if (recoveryLabel) recoveryLabel.textContent = "Monthly recovery status · 36LUM";
     const burnPeriod = document.getElementById("burn-period");
     if (burnPeriod) {
       burnPeriod.closest("label")?.remove();
@@ -197,7 +196,7 @@
       "Add land cover for context. District boundaries remain the reporting reference.";
   else if (scenario.id === "prediction" && contextNote)
     contextNote.textContent =
-      "Add burned area, land cover, vegetation fuel, and rainfall for prediction context.";
+      "Add land cover, vegetation fuel, and rainfall for prediction context.";
   if (scenario.id !== "prediction") {
     document.getElementById("show-fwi").disabled = true;
     if (contextNote && scenario.id !== "response")
@@ -206,7 +205,7 @@
       scenario.id === "prevention"
         ? "Choose an area to explore the landscape."
         : scenario.id === "restoration"
-          ? "Choose an area to explore the 2025 recovery."
+          ? "Explore monthly recovery and burned area for 36LUM."
           : "Choose an area and period to explore prediction context.";
   }
 })();

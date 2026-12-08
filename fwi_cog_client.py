@@ -33,7 +33,7 @@ FWI_COG_BASE_URL = f"{S3_BUCKET_URL}/fire/custom_FWI_cogs"
 FWI_COG_FILENAME = re.compile(
     r"custom_FWI_normalized_(\d{8})_36LUM_75km_buffer_100m_cog\.tif"
 )
-PNG_CACHE_VERSION = "v3"
+PNG_CACHE_VERSION = "v4"
 
 
 @dataclass(frozen=True)
@@ -199,7 +199,7 @@ def get_fwi_cog_tile(
                             invert=True,
                         )
                         mask = np.where(district_mask, mask, 0)
-                    content = colorize_fwi_values(tile.data[0], 0, 1, mask)
+                    content = colorize_fwi_values(tile.data[0], 0, 0.5, mask)
                 except TileOutsideBounds:
                     content = colorize_fwi_values(
                         np.zeros((256, 256), dtype=np.float32),

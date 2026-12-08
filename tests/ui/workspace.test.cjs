@@ -318,6 +318,30 @@ function setup(
                 bbox: [31.9, -14.6, 33.3, -13.9],
               },
             ]
+          : pathname === "/api/restoration/timeline"
+            ? {
+                status: "available",
+                coverage: "MGRS tile 36LUM",
+                selected_period: "2026-02",
+                burn_color: "#c2410c",
+                recovery_color: "#2f8f5b",
+                timeline: [
+                  {
+                    period: "2026-01",
+                    start: "2026-01-01",
+                    end: "2026-01-31",
+                    burn_url: "/api/restoration/burn/cogs/2026-01/{z}/{x}/{y}.png?revision=b1",
+                    recovery_url: "/api/restoration/recovery/cogs/2026-01/{z}/{x}/{y}.png?revision=r1",
+                  },
+                  {
+                    period: "2026-02",
+                    start: "2026-02-01",
+                    end: "2026-02-28",
+                    burn_url: "/api/restoration/burn/cogs/2026-02/{z}/{x}/{y}.png?revision=b2",
+                    recovery_url: "/api/restoration/recovery/cogs/2026-02/{z}/{x}/{y}.png?revision=r2",
+                  },
+                ],
+              }
           : pathname === "/api/hazard/style"
             ? { year: 2025, min: 0, max: 1, colors: ["#ffffcc", "#800026"] }
             : pathname === "/api/burn/style"
@@ -1094,8 +1118,8 @@ for (const scenario of ["prevention", "restoration"]) {
     );
     assert.equal($("export").hidden, true);
     assert.equal($("area-step").hidden, false);
-    // Prevention and restoration use fixed 2025 rasters and skip Dates;
-    // prediction retains a selectable context period.
+    // Prevention uses a fixed annual raster and restoration has its own monthly
+    // product timeline, so both skip Dates; prediction retains a period.
     assert.equal($("dates-step").hidden, scenario !== "prediction");
     assert.equal($("layers-step").hidden, false);
     assert.equal(
@@ -1184,6 +1208,8 @@ test("prediction fixes the monitoring area to Mpika and Lavushimanda", async (t)
     "30.871896,-13.435007,32.598708,-11.153688",
   );
   assert.equal($("use-map").hidden, true);
+  assert.equal($("show-burn").checked, false);
+  assert.equal($("burn-card").hidden, true);
   assert.equal(
     window.document.querySelector("#area-step .coordinates").hidden,
     true,
@@ -1210,7 +1236,7 @@ test("prediction fixes the monitoring area to Mpika and Lavushimanda", async (t)
   );
 });
 
-test("scenario 4 leads with recovery, fixes burned area to 2025, and skips Dates", async (t) => {
+test("scenario 4 fixes 36LUM and synchronizes monthly burn and recovery", async (t) => {
   const { $, submit, layers, calls, window, change } = setup(
     t,
     { "/api/land-cover/selection": { year: 2025, resolution_m: 30 } },
@@ -1219,6 +1245,14 @@ test("scenario 4 leads with recovery, fixes burned area to 2025, and skips Dates
   // No period selection: the Dates step is skipped.
   assert.equal($("dates-step-link").hidden, true);
   assert.equal($("step-caption").textContent, "STEP 1 OF 2");
+  assert.equal($("region").value, "fixed");
+  assert.equal($("region").options.length, 1);
+  assert.equal($("region").selectedOptions[0].textContent, "36LUM");
+  assert.equal(
+    $("bbox").value,
+    "31.158465,-12.662595,32.082227,-11.753961",
+  );
+  assert.equal($("use-map").hidden, true);
   // Recovery is the primary (first) layer and is on by default.
   assert.equal($("recovery-card").hidden, false);
   assert.equal($("show-recovery").checked, true);
@@ -1228,8 +1262,7 @@ test("scenario 4 leads with recovery, fixes burned area to 2025, and skips Dates
       .querySelector(".layer-card:not([hidden])"),
     $("recovery-card"),
   );
-  // Burned area is on but grouped with the environmental context, and the
-  // period selector is removed (fixed 2025 yearly) with an explicit year.
+  // Burned area is on and shares the monthly timeline with recovery.
   assert.equal($("show-burn").checked, true);
   assert.equal($("burn-period"), null);
   const context = window.document.querySelector(".context-settings");
@@ -1237,7 +1270,7 @@ test("scenario 4 leads with recovery, fixes burned area to 2025, and skips Dates
   assert.ok(context.querySelector("#burn-card"));
   assert.equal(
     $("burn-card").querySelector(".toggle-label span").textContent,
-    "Burned area · 2025",
+    "Monthly burned area · 36LUM",
   );
   // Land cover is available but is no longer selected by default.
   assert.equal($("show-land-cover").checked, false);
@@ -1245,25 +1278,49 @@ test("scenario 4 leads with recovery, fixes burned area to 2025, and skips Dates
   // Enable it so the raster stacking order can still be verified.
   change("show-land-cover", true);
   await submit();
-  assert.ok(calls.includes("/api/recovery/style"));
+  assert.equal(
+    calls.filter((url) => url === "/api/restoration/timeline").length,
+    1,
+  );
   assert.ok(
-    layers.some((layer) => layer.url?.includes("/api/recovery/tiles/")),
+    layers.some((layer) =>
+      layer.url?.includes("/api/restoration/recovery/cogs/2026-02/"),
+    ),
   );
   assert.ok(
     layers.some(
       (layer) =>
-        layer.url?.includes("/api/burn/tiles/") &&
-        layer.url.includes("period=yearly"),
+        layer.url?.includes("/api/restoration/burn/cogs/2026-02/"),
     ),
   );
   // Map stacking follows the layers-step order: recovery on top, then burned
   // area, then land cover.
   const z = (token) =>
     layers.find((layer) => layer.url?.includes(token))?.options?.zIndex;
-  assert.ok(z("/api/recovery/tiles/") > z("/api/burn/tiles/"));
-  assert.ok(z("/api/burn/tiles/") > z("/api/land-cover/tiles/"));
+  assert.ok(z("/api/restoration/recovery/") > z("/api/restoration/burn/"));
+  assert.ok(z("/api/restoration/burn/") > z("/api/land-cover/tiles/"));
+  assert.equal($("restoration-timeline-result").hidden, false);
+  assert.equal($("restoration-timeline-slider").max, "1");
+  assert.equal($("restoration-previous").disabled, false);
+  assert.equal($("restoration-next").disabled, true);
+  assert.match($("restoration-period").textContent, /February 2026/);
+  $("restoration-previous").click();
+  assert.match($("restoration-period").textContent, /January 2026/);
+  assert.ok(
+    layers.some((layer) =>
+      layer.url?.includes("/api/restoration/recovery/cogs/2026-01/"),
+    ),
+  );
+  assert.ok(
+    layers.some((layer) =>
+      layer.url?.includes("/api/restoration/burn/cogs/2026-01/"),
+    ),
+  );
+  assert.match($("legend-content").textContent, /Recovery status · 2026-01/);
+  assert.match($("legend-content").textContent, /Burned area · 2026-01/);
+  await flush();
   assert.ok(calls.includes("/api/districts"));
-  assert.match($("status").textContent, /Recovery 2025 loaded/);
+  assert.match($("status").textContent, /Recovery status 2026-01 loaded/);
 });
 
 test("Detection offers quick, monthly, and custom periods", async (t) => {
@@ -1340,11 +1397,21 @@ test("prediction selects the latest FWI dekad on or before the period end", asyn
     date: "2026-09-30",
     end_date: "2026-10-13",
     source: "SLIM normalized dekadal FWI COG",
-    scale: "normalized 0–1",
+    scale: "colour scale 0–0.5",
     status: "available",
     coverage: "Mpika and Lavushimanda districts, Muchinga",
     message: "Showing the latest available dekad.",
     raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",
+    timeline: [
+      {
+        date: "2026-09-20",
+        raster_url: "/api/fire-weather-index/cogs/2026-09-20/{z}/{x}/{y}.png",
+      },
+      {
+        date: "2026-09-30",
+        raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",
+      },
+    ],
   };
   const { $, change, submit, calls, layers } = setup(
     t,
@@ -1365,7 +1432,7 @@ test("prediction selects the latest FWI dekad on or before the period end", asyn
   assert.equal(params.get("end"), result.end_date);
   assert.equal($("fwi-date"), null);
   assert.equal($("fwi-status").textContent, "Available");
-  assert.equal($("fwi-value").textContent, "normalized 0–1");
+  assert.equal($("fwi-value").textContent, "colour scale 0–0.5");
   assert.match($("fwi-result-date").textContent, /2026/);
   assert.equal($("fwi-source").textContent, "SLIM normalized dekadal FWI COG");
   assert.equal(
@@ -1374,7 +1441,24 @@ test("prediction selects the latest FWI dekad on or before the period end", asyn
   );
   assert.ok(layers.some((layer) => layer.url === result.raster_url));
   assert.match($("legend-content").textContent, /Normalized FWI · dekad ending/);
-  assert.match($("legend-content").textContent, /0 · Lower → 1 · Higher/);
+  assert.match($("legend-content").textContent, /0 · Lower → 0.5\+ · Higher/);
+  assert.equal($("fwi-timeline").hidden, false);
+  assert.equal($("fwi-timeline-slider").max, "1");
+  assert.equal($("fwi-previous").disabled, false);
+  assert.equal($("fwi-next").disabled, true);
+  $("fwi-previous").click();
+  assert.match($("fwi-result-date").textContent, /Sep 20, 2026/);
+  assert.match($("legend-content").textContent, /Sep 20, 2026/);
+  assert.ok(
+    layers.some((layer) =>
+      layer.url?.includes("/api/fire-weather-index/cogs/2026-09-20/"),
+    ),
+  );
+  $("fwi-play").click();
+  assert.equal($("fwi-play").getAttribute("aria-pressed"), "true");
+  assert.equal($("fwi-play").textContent, "Pause");
+  $("fwi-play").click();
+  assert.equal($("fwi-play").getAttribute("aria-pressed"), "false");
   assert.equal($("export").disabled, false);
 });
 
@@ -1399,12 +1483,12 @@ test("FWI selection errors are reported when no earlier catalogue COG exists", a
   assert.equal($("status").dataset.state, "error");
 });
 
-test("normalized FWI uses a tile layer without clipping to the selected extent", async (t) => {
+test("normalized FWI uses the district-masked tile layer", async (t) => {
   const result = {
     date: "2026-09-30",
     end_date: "2026-10-13",
     source: "SLIM normalized dekadal FWI COG",
-    scale: "normalized 0–1",
+    scale: "colour scale 0–0.5",
     status: "available",
     coverage: "Mpika and Lavushimanda districts, Muchinga",
     raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",
@@ -1779,8 +1863,8 @@ test("comparison panels report individual source and tile errors", async (t) => 
   assert.equal(statuses[0].dataset.state, "ready");
 });
 
-test("prediction keeps its layer comparison beside precipitation", async (t) => {
-  const { change, submit, $ } = setup(
+test("prediction excludes burned area and keeps comparison beside precipitation", async (t) => {
+  const { change, submit, $, calls } = setup(
     t,
     { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
     { scenario: "prediction" },
@@ -1798,6 +1882,29 @@ test("prediction keeps its layer comparison beside precipitation", async (t) => 
     ["FIRMS fire activity", "Land cover"],
   );
   assert.equal($("weather-forecast-panel").hidden, false);
+  assert.equal(calls.some((url) => url.startsWith("/api/burn/")), false);
+});
+
+test("vegetation fuel shows every source colour class in the legend", async (t) => {
+  const style = {
+    layer: "fuel_map",
+    source: "GWIS Global Fuelmap",
+    entries: [
+      { color: "#fffb29", label: "Croplands in tropical biomes" },
+      { color: "#196600", label: "Needleleaved forests in temperate biomes" },
+    ],
+  };
+  const { change, submit, $, calls } = setup(
+    t,
+    { "/api/fuel/style": style },
+    { scenario: "prediction" },
+  );
+  change("show-fuel", true);
+  await submit();
+  assert.ok(calls.includes("/api/fuel/style"));
+  assert.match($("legend-content").textContent, /GWIS Global Fuelmap/);
+  for (const entry of style.entries)
+    assert.match($("legend-content").textContent, new RegExp(entry.label));
 });
 
 test("the normalized FWI COG gets its own synchronized comparison panel", async (t) => {
@@ -1805,7 +1912,7 @@ test("the normalized FWI COG gets its own synchronized comparison panel", async 
     date: "2026-09-30",
     end_date: "2026-10-13",
     source: "SLIM normalized dekadal FWI COG",
-    scale: "normalized 0–1",
+    scale: "colour scale 0–0.5",
     status: "available",
     coverage: "Mpika and Lavushimanda districts, Muchinga",
     raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",

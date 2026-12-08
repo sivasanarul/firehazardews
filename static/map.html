@@ -416,11 +416,10 @@
                     type="checkbox"
                     aria-controls="recovery-settings"
                     aria-expanded="false"
-                  /><span>Recovery status · 2025</span></label
+                  /><span>Recovery status</span></label
                 >
                 <p class="field-note">
-                  Primary restoration layer. Areas detected as recovered over
-                  the 2025 period.
+                  Primary restoration layer. Monthly recovery status for 36LUM.
                 </p>
                 <div class="layer-settings" id="recovery-settings" hidden>
                   <label class="range-label" for="recovery-opacity"
@@ -446,8 +445,7 @@
                   /><span>Burned area</span></label
                 >
                 <p class="field-note">
-                  Satellite burn-scar mask published monthly and as a yearly
-                  2025 composite.
+                  Monthly 36LUM satellite burn-mask COGs from the SLIM S3 catalogue.
                 </p>
                 <div class="layer-settings" id="burn-settings" hidden>
                   <label for="burn-period">Burned-area period</label
@@ -543,8 +541,8 @@
                     value="70"
                   />
                   <p class="field-note">
-                    Values are normalized from 0 to 1. The dekad end is read
-                    from each COG filename.
+                    The colour scale runs from 0 to 0.5; values at or above 0.5
+                    use the highest colour. The dekad end is read from each COG filename.
                   </p>
                 </div>
               </div>
@@ -809,12 +807,76 @@
                 <span class="status-pill" id="fwi-status">Unavailable</span>
               </div>
               <dl>
-                <div><dt>Scale</dt><dd id="fwi-value">0–1 normalized</dd></div>
+                <div><dt>Scale</dt><dd id="fwi-value">Colour scale 0–0.5</dd></div>
                 <div><dt>Dekad end</dt><dd id="fwi-result-date">—</dd></div>
                 <div><dt>Source</dt><dd id="fwi-source">—</dd></div>
                 <div><dt>Coverage</dt><dd id="fwi-coverage">—</dd></div>
               </dl>
               <p class="field-note" id="fwi-message"></p>
+              <div class="fwi-timeline" id="fwi-timeline" hidden>
+                <label for="fwi-timeline-slider">
+                  Available dekads
+                  <output id="fwi-timeline-date">—</output>
+                </label>
+                <input
+                  id="fwi-timeline-slider"
+                  type="range"
+                  min="0"
+                  max="0"
+                  step="1"
+                  value="0"
+                  aria-label="FWI dekad"
+                />
+                <div class="fwi-timeline-actions">
+                  <button id="fwi-previous" class="outline-button" type="button">
+                    Previous dekad
+                  </button>
+                  <button
+                    id="fwi-play"
+                    class="outline-button"
+                    type="button"
+                    aria-pressed="false"
+                  >
+                    Play
+                  </button>
+                  <button id="fwi-next" class="outline-button" type="button">
+                    Next dekad
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="fwi-result" id="restoration-timeline-result" hidden>
+              <div class="section-heading">
+                <h3>Monthly restoration products</h3>
+                <span class="status-pill" data-status="available">Available</span>
+              </div>
+              <dl>
+                <div><dt>Month</dt><dd id="restoration-period">—</dd></div>
+                <div><dt>Coverage</dt><dd>MGRS tile 36LUM</dd></div>
+              </dl>
+              <div class="fwi-timeline" id="restoration-timeline" hidden>
+                <label for="restoration-timeline-slider">
+                  Available months
+                  <output id="restoration-timeline-date">—</output>
+                </label>
+                <input
+                  id="restoration-timeline-slider"
+                  type="range"
+                  min="0"
+                  max="0"
+                  step="1"
+                  value="0"
+                  aria-label="Restoration month"
+                />
+                <div class="fwi-timeline-actions restoration-timeline-actions">
+                  <button id="restoration-previous" class="outline-button" type="button">
+                    Previous month
+                  </button>
+                  <button id="restoration-next" class="outline-button" type="button">
+                    Next month
+                  </button>
+                </div>
+              </div>
             </article>
             <div id="results-list">
               <div class="results-empty">
@@ -990,10 +1052,9 @@
         <strong>Adjust map settings</strong> to change your selection.
       </p>
       <p>
-        Selecting two to four of FIRMS, Fire Weather Index, burned area, land
-        cover and vegetation fuel automatically opens synchronized comparison
-        maps. Two layers use side-by-side panels, three use columns, and four
-        use a 2 × 2 grid; selecting all five keeps the single map.
+        Selecting two to four of FIRMS, Fire Weather Index, land cover and
+        vegetation fuel automatically opens synchronized comparison maps. Two
+        layers use side-by-side panels, three use columns, and four use a 2 × 2 grid.
         On smaller screens, swipe between panels using the space around each map.
         Pan, zoom, cursor location and selected fire locations are shared.
         Each panel has its own legend, opacity and loading status. Satellite
@@ -1016,7 +1077,7 @@
         </dd>
         <dt>Fire Weather Index (FWI)</dt>
         <dd>
-          A normalized 0–1 dekadal raster. The selected end date uses the latest
+          A normalized dekadal raster displayed on a 0–0.5 colour scale. The selected end date uses the latest
           COG whose filename's dekad-end date is on or before it. Each COG keeps
           only Mpika and Lavushimanda districts in Muchinga Province.
         </dd>
@@ -1033,25 +1094,20 @@
           coverage. Hover a district for its name and province. Boundaries are
           independent of the observation period.
         </dd>
-        <dt>Recovery status · 2025</dt>
+        <dt>Monthly recovery status</dt>
         <dd>
-          Primary restoration layer. SLIM satellite raster marking areas
-          detected as recovered over 2025. It is a binary classification and
-          does not depend on an observation period.
+          Primary restoration layer. Monthly SLIM 36LUM rasters mark recovered
+          cells and share a month slider with burned area.
         </dd>
         <dt>Burned area</dt>
         <dd>
-          A satellite burn-scar mask published monthly (2025–2026) plus a
-          full-year 2025 composite. Detection shows a chosen 2026
-          month of fire activity together with the burned-area mask of the
-          <em>previous</em> month. Restoration always uses the fixed 2025 yearly
-          composite. Cells are a binary burned/not-burned classification, not a
-          severity or perimeter measure.
+          Monthly SLIM 36LUM burn-mask COGs. Cells are a binary
+          burned/not-burned classification, not a severity or perimeter measure.
         </dd>
         <dt>Environmental layers</dt>
         <dd>
-          GWIS supplies near-real-time burned area and vegetation fuel. SLIM
-          land cover uses the year nearest your observation period.
+          GWIS supplies vegetation fuel. SLIM land cover uses the year nearest
+          your observation period.
           Prediction precipitation shows five recent UTC daily totals and the
           next three forecast days from Open-Meteo.
         </dd>

@@ -9,8 +9,8 @@
   const supportsSatellite = scenario?.id === "response";
   const supportsFwi = scenario?.id === "prediction";
   const supportsPropagation = scenario?.id === "prediction";
-  // Prevention observes a fixed 2025 hazard index and restoration a fixed 2025
-  // recovery/burn status, so their wizards skip the Dates step entirely.
+  // Prevention uses a fixed annual hazard layer and restoration uses its own
+  // monthly product timeline, so their wizards skip the Dates step entirely.
   const skipsDates =
     scenario?.id === "prevention" || scenario?.id === "restoration";
   const stepSequence = skipsDates ? [0, 2] : [0, 1, 2];
@@ -31,7 +31,13 @@
   let burnStyle = null;
   let burnPeriod = null;
   let recoveryStyle = null;
+  let fuelStyle = null;
   let fwiResult = null;
+  let fwiTimeline = [];
+  let fwiTimelineIndex = -1;
+  let fwiAnimationTimer = null;
+  let restorationTimeline = [];
+  let restorationTimelineIndex = -1;
   let fireDateScale = null;
   let setupStep = 0;
   let unlockedStep = 0;
@@ -108,6 +114,12 @@
     new Date(value + "T00:00:00Z").toLocaleDateString(undefined, {
       day: "numeric",
       month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  const monthLabel = (period) =>
+    new Date(`${period}-01T00:00:00Z`).toLocaleDateString(undefined, {
+      month: "long",
       year: "numeric",
       timeZone: "UTC",
     });
@@ -2232,11 +2244,23 @@
     $("fwi-status").textContent =
       result.status.charAt(0).toUpperCase() + result.status.slice(1);
     $("fwi-status").dataset.status = result.status;
-    setText("fwi-value", result.scale || "normalized 0–1");
+    setText("fwi-value", result.scale || "colour scale 0–0.5");
     setText("fwi-result-date", dateLabel(result.date));
     setText("fwi-source", result.source || "—");
     setText("fwi-coverage", result.coverage || "No area layer available");
     setText("fwi-message", result.message || "");
+    if (Array.isArray(result.timeline)) {
+      fwiTimeline = result.timeline;
+      fwiTimelineIndex = Math.max(
+        0,
+        fwiTimeline.findIndex((item) => item.date === result.date),
+      );
+      $("fwi-timeline").hidden = fwiTimeline.length < 2;
+      $("fwi-timeline-slider").max = String(
+        Math.max(0, fwiTimeline.length - 1),
+      );
+      updateFwiTimelineControls();
+    }
     if (!loaded)
       setText(
         "results-description",
@@ -2245,6 +2269,166 @@
     $("export").disabled = false;
     $("export").hidden = false;
   }
+  function updateFwiTimelineControls() {
+    const item = fwiTimeline[fwiTimelineIndex];
+    $("fwi-timeline-slider").value = String(Math.max(0, fwiTimelineIndex));
+    setText("fwi-timeline-date", item ? dateLabel(item.date) : "—");
+    $("fwi-previous").disabled = fwiTimelineIndex <= 0;
+    $("fwi-next").disabled =
+      fwiTimelineIndex < 0 || fwiTimelineIndex >= fwiTimeline.length - 1;
+    $("fwi-play").disabled = fwiTimeline.length < 2;
+  }
+  function stopFwiAnimation() {
+    if (fwiAnimationTimer) clearInterval(fwiAnimationTimer);
+    fwiAnimationTimer = null;
+    $("fwi-play").textContent = "Play";
+    $("fwi-play").setAttribute("aria-pressed", "false");
+  }
+  function showFwiTimelineFrame(index) {
+    if (index < 0 || index >= fwiTimeline.length || index === fwiTimelineIndex)
+      return;
+    fwiTimelineIndex = index;
+    const item = fwiTimeline[index];
+    const existing = overlays.get("fwi");
+    if (existing) datasetMap("fwi").removeLayer(existing);
+    const result = {
+      ...fwiResult,
+      date: item.date,
+      raster_url: item.raster_url,
+      timeline: fwiTimeline,
+      message: `Showing dekad ending ${item.date}.`,
+    };
+    renderFwi(result);
+    tiles(
+      "fwi",
+      "Normalized FWI",
+      item.raster_url,
+      {
+        opacity: Number($("fwi-opacity").value) / 100,
+        attribution: "SLIM normalized dekadal FWI",
+      },
+      generation,
+    );
+    renderLegend();
+  }
+  $("fwi-previous").addEventListener("click", () => {
+    stopFwiAnimation();
+    showFwiTimelineFrame(fwiTimelineIndex - 1);
+  });
+  $("fwi-next").addEventListener("click", () => {
+    stopFwiAnimation();
+    showFwiTimelineFrame(fwiTimelineIndex + 1);
+  });
+  $("fwi-timeline-slider").addEventListener("input", (event) => {
+    stopFwiAnimation();
+    showFwiTimelineFrame(Number(event.target.value));
+  });
+  $("fwi-play").addEventListener("click", () => {
+    if (fwiAnimationTimer) {
+      stopFwiAnimation();
+      return;
+    }
+    if (fwiTimelineIndex >= fwiTimeline.length - 1) showFwiTimelineFrame(0);
+    $("fwi-play").textContent = "Pause";
+    $("fwi-play").setAttribute("aria-pressed", "true");
+    fwiAnimationTimer = setInterval(() => {
+      if (fwiTimelineIndex >= fwiTimeline.length - 1) {
+        stopFwiAnimation();
+        return;
+      }
+      showFwiTimelineFrame(fwiTimelineIndex + 1);
+    }, 2000);
+  });
+  function updateRestorationTimelineControls() {
+    const item = restorationTimeline[restorationTimelineIndex];
+    $("restoration-timeline-slider").value = String(
+      Math.max(0, restorationTimelineIndex),
+    );
+    const label = item ? monthLabel(item.period) : "—";
+    setText("restoration-timeline-date", label);
+    setText("restoration-period", label);
+    $("restoration-previous").disabled = restorationTimelineIndex <= 0;
+    $("restoration-next").disabled =
+      restorationTimelineIndex < 0 ||
+      restorationTimelineIndex >= restorationTimeline.length - 1;
+  }
+  function configureRestorationTimeline(result) {
+    restorationTimeline = Array.isArray(result.timeline) ? result.timeline : [];
+    restorationTimelineIndex = Math.max(
+      0,
+      restorationTimeline.findIndex(
+        (item) => item.period === result.selected_period,
+      ),
+    );
+    burnStyle = {
+      color: result.burn_color || "#c2410c",
+      label: "SLIM monthly burned area",
+    };
+    recoveryStyle = {
+      color: result.recovery_color || "#2f8f5b",
+      label: "SLIM monthly recovery status",
+    };
+    $("restoration-timeline-result").hidden = false;
+    $("restoration-timeline").hidden = restorationTimeline.length < 2;
+    $("restoration-timeline-slider").max = String(
+      Math.max(0, restorationTimeline.length - 1),
+    );
+    updateRestorationTimelineControls();
+  }
+  function showRestorationTimelineFrame(index) {
+    if (
+      index < 0 ||
+      index >= restorationTimeline.length ||
+      index === restorationTimelineIndex
+    )
+      return;
+    restorationTimelineIndex = index;
+    const item = restorationTimeline[index];
+    burnPeriod = item.period;
+    recoveryStyle = { ...recoveryStyle, period: item.period };
+    burnStyle = { ...burnStyle, period: item.period };
+    for (const [key, name, url, opacityId, attribution] of [
+      [
+        "recovery",
+        `Recovery status ${item.period}`,
+        item.recovery_url,
+        "recovery-opacity",
+        "Recovery status © SLIM",
+      ],
+      [
+        "burn",
+        `Burned area ${item.period}`,
+        item.burn_url,
+        "burn-opacity",
+        "Burned area © SLIM",
+      ],
+    ]) {
+      const existing = overlays.get(key);
+      if (!existing) continue;
+      datasetMap(key).removeLayer(existing);
+      tiles(
+        key,
+        name,
+        url,
+        {
+          opacity: Number($(opacityId).value) / 100,
+          attribution,
+        },
+        generation,
+      );
+    }
+    updateRestorationTimelineControls();
+    renderLegend();
+  }
+  $("restoration-previous").addEventListener("click", () =>
+    showRestorationTimelineFrame(restorationTimelineIndex - 1),
+  );
+  $("restoration-next").addEventListener("click", () =>
+    showRestorationTimelineFrame(restorationTimelineIndex + 1),
+  );
+  $("restoration-timeline-slider").addEventListener("input", (event) =>
+    showRestorationTimelineFrame(Number(event.target.value)),
+  );
   function renderLegend() {
     $("map-legend").hidden = overlays.size === 0;
     renderLayerLegend($("legend-content"));
@@ -2322,7 +2506,7 @@
       const gradient = document.createElement("div");
       gradient.className = "legend-gradient fwi-gradient";
       const labels = document.createElement("p");
-      labels.textContent = "0 · Lower → 1 · Higher";
+      labels.textContent = "0 · Lower → 0.5+ · Higher";
       container.append(gradient, labels);
     }
     if (has("districts"))
@@ -2340,7 +2524,7 @@
     if (has("recovery"))
       row(
         recoveryStyle?.color || "#2f8f5b",
-        `Recovery status${recoveryStyle ? ` · ${recoveryStyle.year}` : ""}`,
+        `Recovery status${recoveryStyle?.period ? ` · ${recoveryStyle.period}` : recoveryStyle?.year ? ` · ${recoveryStyle.year}` : ""}`,
       );
     if (has("burn"))
       row(
@@ -2348,9 +2532,11 @@
         `Burned area${burnPeriod ? ` · ${burnPeriod === "yearly" && burnStyle ? burnStyle.year : burnPeriod}` : ""}`,
       );
     if (has("fuel")) {
-      const p = document.createElement("p");
-      p.textContent = "Vegetation fuel · GWIS source colors";
-      container.append(p);
+      const title = document.createElement("p");
+      title.textContent = "Vegetation fuel · GWIS Global Fuelmap";
+      container.append(title);
+      for (const entry of fuelStyle?.entries || [])
+        row(entry.color, entry.label);
     }
     if (has("land")) {
       const title = document.createElement("p");
@@ -2385,11 +2571,16 @@
       container.textContent = "Load layers to see their legend.";
   }
   function resetResults() {
+    stopFwiAnimation();
     clearSatelliteImagery();
     clearPropagation();
     loaded = null;
     fireDateScale = null;
     fwiResult = null;
+    fwiTimeline = [];
+    fwiTimelineIndex = -1;
+    restorationTimeline = [];
+    restorationTimelineIndex = -1;
     $("export").disabled = true;
     $("export").hidden = true;
     setText("detection-count", "—");
@@ -2404,6 +2595,9 @@
       "No fire observations loaded for this selection.",
     );
     $("fwi-result").hidden = true;
+    $("fwi-timeline").hidden = true;
+    $("restoration-timeline-result").hidden = true;
+    $("restoration-timeline").hidden = true;
     $("fwi-status").removeAttribute("data-status");
     $("results-list").replaceChildren();
   }
@@ -2447,6 +2641,11 @@
       start: $("start").value,
       end: $("end").value,
       sensor: $("sensor").value,
+    };
+    let restorationDataPromise = null;
+    const restorationData = () => {
+      restorationDataPromise ||= json("/api/restoration/timeline");
+      return restorationDataPromise;
     };
     if (scenario?.id === "prediction") {
       window.dispatchEvent(
@@ -2571,12 +2770,16 @@
           );
         });
       if ($("show-recovery").checked)
-        task("recovery", "Recovery 2025", async () => {
-          recoveryStyle = await json("/api/recovery/style");
+        task("recovery", "Recovery status", async () => {
+          const result = await restorationData();
+          configureRestorationTimeline(result);
+          const item = restorationTimeline[restorationTimelineIndex];
+          if (!item) throw new Error("No monthly recovery COG is available.");
+          recoveryStyle = { ...recoveryStyle, period: item.period };
           tiles(
             "recovery",
-            "Recovery 2025",
-            "/api/recovery/tiles/{z}/{x}/{y}.png",
+            `Recovery status ${item.period}`,
+            item.recovery_url,
             {
               opacity: Number($("recovery-opacity").value) / 100,
               attribution: "Recovery status © SLIM",
@@ -2584,8 +2787,27 @@
             run,
           );
         });
-      if ($("show-burn").checked)
+      if ($("show-burn").checked && scenario?.id !== "prediction")
         task("burn", "Burned area", async () => {
+          if (scenario?.id === "restoration") {
+            const result = await restorationData();
+            configureRestorationTimeline(result);
+            const item = restorationTimeline[restorationTimelineIndex];
+            if (!item) throw new Error("No monthly burn-mask COG is available.");
+            burnPeriod = item.period;
+            burnStyle = { ...burnStyle, period: item.period };
+            tiles(
+              "burn",
+              `Burned area ${item.period}`,
+              item.burn_url,
+              {
+                opacity: Number($("burn-opacity").value) / 100,
+                attribution: "Burned area © SLIM",
+              },
+              run,
+            );
+            return;
+          }
           burnStyle = await json("/api/burn/style");
           if (monthMode) {
             // Use the monthly burned-area layer before the active period's end.
@@ -2596,7 +2818,7 @@
                 ? pickBurnMonth(burnStyle.months, query.end)
                 : "yearly";
           } else {
-            // Restoration keeps a fixed 2025 yearly composite.
+            // Fallback for non-restoration callers of the legacy burn layer.
             burnPeriod = "yearly";
           }
           const name =
@@ -2657,7 +2879,8 @@
           );
         });
       if ($("show-fuel").checked)
-        task("fuel", "Vegetation fuel", () => {
+        task("fuel", "Vegetation fuel", async () => {
+          fuelStyle = await json("/api/fuel/style");
           return tiles(
             "fuel",
             "Vegetation fuel",

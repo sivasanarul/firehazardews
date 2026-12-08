@@ -61,8 +61,11 @@ class FwiCogClientTests(TestCase):
                 fwi.latest_fwi_cog_on_or_before(date(2026, 7, 1))
 
     def test_selection_versions_browser_tile_url(self):
-        product = fwi.FwiCog(date(2026, 9, 30), "source.tif", "new-etag")
-        with patch.object(fire_api, "latest_fwi_cog_on_or_before", return_value=product):
+        products = (
+            fwi.FwiCog(date(2026, 9, 20), "earlier.tif", "old-etag"),
+            fwi.FwiCog(date(2026, 9, 30), "source.tif", "new-etag"),
+        )
+        with patch.object(fire_api, "list_normalized_fwi_cogs", return_value=products):
             selection = fire_api.fire_weather_index_cog_selection(date(2026, 9, 30))
         self.assertEqual(
             selection["raster_url"],
@@ -71,6 +74,11 @@ class FwiCogClientTests(TestCase):
         self.assertEqual(
             selection["coverage"],
             "Mpika and Lavushimanda districts, Muchinga",
+        )
+        self.assertEqual(selection["scale"], "colour scale 0–0.5")
+        self.assertEqual(
+            [item["date"] for item in selection["timeline"]],
+            ["2026-09-20", "2026-09-30"],
         )
 
     def test_new_revision_bypasses_cached_tiles_and_raster_reads(self):
@@ -125,6 +133,28 @@ class FwiCogClientTests(TestCase):
             )
         pixels = np.array(Image.open(BytesIO(content)))
         self.assertFalse(pixels[..., 3].any())
+
+    def test_tile_colour_scale_saturates_at_point_five(self):
+        tile = Mock()
+        tile.data = np.array([[[0.0, 0.25, 0.5, 1.0]]], dtype=np.float32)
+        tile.mask = np.ones((1, 4), dtype=np.uint8)
+        reader = MagicMock()
+        reader.__enter__.return_value = reader
+        reader.tile.return_value = tile
+        with TemporaryDirectory() as directory, patch.object(
+            fwi, "Reader", return_value=reader
+        ):
+            content = fwi.get_fwi_cog_tile(
+                0,
+                0,
+                1,
+                date(2026, 9, 30),
+                cache_dir=directory,
+                revision="v1",
+            )
+        pixels = np.array(Image.open(BytesIO(content)))
+        self.assertFalse(np.array_equal(pixels[0, 1, :3], pixels[0, 2, :3]))
+        self.assertEqual(pixels[0, 2, :3].tolist(), pixels[0, 3, :3].tolist())
 
 
 if __name__ == "__main__":
