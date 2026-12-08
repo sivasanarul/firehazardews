@@ -34,6 +34,14 @@
   roadmap.className = "scenario-roadmap";
   roadmap.innerHTML = `<summary>Future features <span>${scenario.future.length} modules</span></summary><p>${scenario.note} These modules are preview only.</p><ul>${scenario.future.map(([name, detail, status]) => `<li><div><strong>${name}</strong><small>${detail}</small></div><span>${status}</span></li>`).join("")}</ul>`;
   document.getElementById("explore-panel").append(roadmap);
+  // Restoration is primarily a raster time-series workspace. Keep its month
+  // controls at the top of Map settings so they are not hidden in the
+  // observation-results tab or below the long layer list.
+  if (scenario.id === "restoration") {
+    const timeline = document.getElementById("restoration-timeline-result");
+    const heading = document.getElementById("full-settings-heading");
+    heading.after(timeline);
+  }
   document.getElementById("fire-display").value = "fires";
   document.getElementById("show-fire").checked =
     scenario.id === "response" || scenario.id === "prediction";

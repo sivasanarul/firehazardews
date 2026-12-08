@@ -1300,6 +1300,11 @@ test("scenario 4 fixes 36LUM and synchronizes monthly burn and recovery", async 
   assert.ok(z("/api/restoration/recovery/") > z("/api/restoration/burn/"));
   assert.ok(z("/api/restoration/burn/") > z("/api/land-cover/tiles/"));
   assert.equal($("restoration-timeline-result").hidden, false);
+  assert.equal(
+    $("restoration-timeline-result").previousElementSibling,
+    $("full-settings-heading"),
+  );
+  assert.equal($("restoration-month-count").textContent, "2 months");
   assert.equal($("restoration-timeline-slider").max, "1");
   assert.equal($("restoration-previous").disabled, false);
   assert.equal($("restoration-next").disabled, true);

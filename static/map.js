@@ -2373,6 +2373,10 @@
     $("restoration-timeline-slider").max = String(
       Math.max(0, restorationTimeline.length - 1),
     );
+    setText(
+      "restoration-month-count",
+      `${restorationTimeline.length} ${restorationTimeline.length === 1 ? "month" : "months"}`,
+    );
     updateRestorationTimelineControls();
   }
   function showRestorationTimelineFrame(index) {

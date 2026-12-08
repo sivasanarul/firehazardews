@@ -901,6 +901,10 @@ body.controls-open .satellite-map-bar {
   color: var(--green);
   font-weight: 600;
 }
+.fwi-timeline label strong {
+  color: var(--green);
+  font-weight: 600;
+}
 .fwi-timeline-actions {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
