@@ -49,8 +49,8 @@ moved), and reloading an unchanged selection reuses the existing panels.
 **Map layout → Single map** restores the overlay view without
 refetching data and retains the current view and filtered results. Precipitation,
 hazard and recovery layers use the single map, with a note explaining why. The
-numerical FWI gets its own comparison panel; when its value is pending or
-unavailable, the panel reports that status over the basemap.
+normalized FWI layer gets its own comparison panel and reports its selected
+dekad date and raster coverage.
 Fire activity and burned area can
 be selected independently to overlay FIRMS detections (or 15-day event polygons)
 with the time-filtered GWIS MODIS & VIIRS NRT burned-area WMS.
@@ -89,7 +89,8 @@ card is collapsed; settings and results are retained. On small
 screens, controls open as a bottom sheet. **Use current map extent** selects a
 custom area without entering coordinates; geographic coordinates remain
 available under the area settings. Recent-date shortcuts use the browser's
-local calendar. The default historical period remains July 1–15, 2025.
+local calendar. Prediction defaults to September 1–30, 2026; its dates remain
+editable.
 
 The first visit opens a guided setup: **Area → Dates → Layers**, with one step
 visible at a time. Continue validates the current step; Back and completed step
@@ -139,7 +140,7 @@ existing map design with scenario-specific guidance and layer defaults:
 
 - `/map?scenario=prevention`: Prevention & preparedness; 2025 hazard index and districts.
 - `/map?scenario=response`: Detection; FIRMS detections, districts, and optional land cover.
-- `/map?scenario=prediction`: Prediction; fixed to MGRS tile 36LUM plus a 25 km buffer, with FIRMS ignition points, a 3–7 day weather-driven propagation forecast, FWI, burned area, vegetation fuel, and optional landscape context.
+- `/map?scenario=prediction`: Prediction; fixed to Mpika and Lavushimanda districts in Muchinga Province, with FIRMS ignition points restricted to those districts, a 3–7 day weather-driven propagation forecast, district-masked FWI, burned area, vegetation fuel, and optional landscape context.
 - `/map?scenario=restoration`: Restoration & adaptation; burned area, land cover and districts.
 
 `/map` and unknown scenario values default to detection. The header's
@@ -255,7 +256,7 @@ uncertainty about its scope.
 ### Environmental context and future scope
 
 Environmental context follows the scenario brief: prevention provides land
-cover; detection provides land cover; prediction provides numerical FWI, burned
+cover; detection provides land cover; prediction provides normalized dekadal FWI, burned
 area, vegetation fuel, land cover, and precipitation; restoration provides burned
 area and land cover. District
 boundaries remain the common reporting reference. Ward-level units, controls,
@@ -322,37 +323,22 @@ remains planned.
 Run offline GIS/API checks with
 `python -m unittest discover -s tests -p test_landscape.py`.
 
-### Numerical Fire Weather Index
+### Normalized dekadal Fire Weather Index
 
-Prediction displays FWI across the selected WGS84 extent and reports
-a dimensionless numerical value at its centre. `/api/fire-weather-index` routes
-today and the previous six UTC calendar days to the GWIS `ecmwf.query` WMS
-`GetFeatureInfo` endpoint for that centre value. The area layer uses the
-official provider-rendered `ecmwf.fwi` WMS; its colours are not converted back
-into numerical values. The backend requests and caches one aspect-preserving WMS
-image for the complete selected extent, avoiding a burst of independent upstream
-tile requests when the user zooms. Older dates use the numerical
-`cems-fire-historical-v1` EWDS grid. Future dates return an explicit
-`unavailable` result and are not sent to either historical source.
+Prediction uses the public
+[normalized dekadal FWI COG catalogue](https://s3.waw3-1.cloudferro.com/slim/fire/custom_FWI_cogs/).
+The API lists the S3 objects and reads the date embedded in each filename as
+the dekad end. The selected period's end date chooses the latest available COG
+whose dekad end is on or before that date. Each selected COG is served as
+Web-Mercator tiles without clipping it to the selected map extent, preserving
+only Mpika and Lavushimanda districts in Muchinga Province. The raster values are normalized
+from 0 to 1; the legend maps lower values to lighter colours and higher values
+to darker red.
 
-EWDS uses the current catalogue form fields (`reanalysis`,
-`fire_weather_index`, system `4_1`, 0.25° grid and NetCDF). The client consults
-the published constraints to prefer consolidated ERA5 and uses intermediate
-ERA5T only when that is the listed product for the date. Downloads run in a
-bounded background queue, are cached under `.cache/fire_weather`, and initially
-return `pending`. The request covers the selected extent. After download, the
-client inspects the NetCDF variable, coordinates, fill values and longitude
-convention, renders the numerical grid over that extent, and samples the nearest
-grid cell to the centre for the reported value. The UI labels extent cell
-minimum, mean and maximum as grid statistics rather than a polygon average.
-Results and GeoJSON exports retain the provider source and sampling label.
-
-EWDS credentials stay on the backend. Accept the dataset's CC-BY terms and
-configure either:
-
-- `EWDS_API_KEY` (with optional `EWDS_API_URL`, defaulting to
-  `https://ewds.climate.copernicus.eu/api`), or
-- the service account's `.cdsapirc` exactly as generated by EWDS.
-
-`FWI_CACHE_DIR` overrides the cache location. Run focused checks with
-`python -m unittest tests.test_fire_weather`.
+The separate FWI date control is removed: FWI now follows the Prediction
+period's end date. Tile PNGs are cached under `.cache/fwi_cogs`; set
+`FWI_COG_CACHE_DIR` to override the cache directory. The object's S3 ETag
+versions the browser, tile, and source caches so a newly selected replacement
+COG does not reuse tiles from the previous object. If no COG exists on or
+before the selected end date, the API reports that condition rather than
+substituting a later product.

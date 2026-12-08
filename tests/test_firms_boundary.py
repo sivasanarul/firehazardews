@@ -96,6 +96,37 @@ class FirmsBoundaryTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 500)
         self.assertIn("boundary GeoPackage not found", caught.exception.detail)
 
+    def test_prediction_district_filter_keeps_only_points_inside_union(self) -> None:
+        detections = gpd.GeoDataFrame(
+            {"frp": [10.0, 20.0]},
+            geometry=[Point(27, -13), Point(29, -13)],
+            crs="EPSG:4326",
+        )
+        client = Mock()
+        client.download.return_value = detections
+        with (
+            patch.object(fire_api.gpd, "read_file", return_value=self.boundary()),
+            patch.object(fire_api, "get_client", return_value=client),
+            patch.object(
+                fire_api,
+                "get_district_geometry",
+                return_value=box(26, -14, 28, -12),
+            ) as district_geometry,
+        ):
+            result = fire_api.get_fire_data(
+                "21,-19,34,-8",
+                date(2026, 10, 1),
+                date(2026, 10, 2),
+                "all",
+                ("Mpika", "Lavushimanda"),
+                "Muchinga",
+            )
+
+        district_geometry.assert_called_once_with(
+            ("Mpika", "Lavushimanda"), "Muchinga"
+        )
+        self.assertEqual(result.geometry.tolist(), [Point(27, -13)])
+
 
 if __name__ == "__main__":
     unittest.main()

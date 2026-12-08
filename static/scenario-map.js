@@ -98,9 +98,9 @@
     region.setAttribute("aria-readonly", "true");
     region.setAttribute(
       "aria-description",
-      "This monitoring area is fixed. Activate it to focus the map on 36LUM and its 25 kilometre buffer.",
+      "This monitoring area is fixed. Activate it to focus the map on Mpika and Lavushimanda districts in Muchinga Province.",
     );
-    region.title = "Focus map on 36LUM + 25 km buffer";
+    region.title = "Focus map on Mpika and Lavushimanda";
     document.getElementById("bbox").value = scenario.fixedArea.bbox;
     document.getElementById("district-field").hidden = true;
     document.getElementById("use-map").hidden = true;
@@ -110,7 +110,7 @@
     const note = document.createElement("p");
     note.className = "field-note fixed-area-note";
     note.textContent =
-      "Fixed for Prediction: MGRS tile 36LUM and the surrounding 25 km buffer.";
+      "Fixed for Prediction: Mpika and Lavushimanda districts in Muchinga Province.";
     region.after(note);
   }
   const referenceNote = document.createElement("p");
@@ -200,7 +200,6 @@
       "Add burned area, land cover, vegetation fuel, and rainfall for prediction context.";
   if (scenario.id !== "prediction") {
     document.getElementById("show-fwi").disabled = true;
-    document.getElementById("fwi-date").disabled = true;
     if (contextNote && scenario.id !== "response")
       contextNote.textContent = "Add landscape layers for context.";
     document.getElementById("loaded-period").textContent =

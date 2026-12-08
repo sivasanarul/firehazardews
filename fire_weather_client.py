@@ -690,11 +690,22 @@ def summarize_ewds_netcdf(
         }
 
 
-def _colorize_fwi(values: np.ndarray, minimum: float, maximum: float) -> bytes:
+def colorize_fwi_values(
+    values: np.ndarray,
+    minimum: float,
+    maximum: float,
+    mask: np.ndarray | None = None,
+) -> bytes:
+    """Colorize FWI values over a range, making masked cells transparent."""
     colors = np.array(
-        [[int(color[index : index + 2], 16) for index in (1, 3, 5)] for color in FWI_COLORS]
+        [
+            [int(color[index : index + 2], 16) for index in (1, 3, 5)]
+            for color in FWI_COLORS
+        ]
     )
     valid = np.isfinite(values)
+    if mask is not None:
+        valid &= mask > 0
     if maximum <= minimum:
         maximum = minimum + 1
     normalized = np.nan_to_num(
@@ -756,7 +767,7 @@ def get_ewds_fwi_raster(raster_id: str, cache_dir: str | Path) -> bytes:
         display_longitudes = np.where(longitudes > 180, longitudes - 360, longitudes)
         values = values[:, np.argsort(display_longitudes)]
     statistics = result.get("statistics", {})
-    content = _colorize_fwi(
+    content = colorize_fwi_values(
         values, float(statistics.get("min", 0)), float(statistics.get("max", 1))
     )
     image_path.parent.mkdir(parents=True, exist_ok=True)

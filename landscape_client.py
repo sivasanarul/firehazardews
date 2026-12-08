@@ -16,6 +16,7 @@ from PIL import Image
 from rio_tiler.errors import TileOutsideBounds
 from rio_tiler.io import Reader
 from shapely.geometry import shape
+from shapely.ops import unary_union
 
 try:
     from .burned_area_client import tile_bbox
@@ -26,6 +27,8 @@ BASE_URL = "https://s3.waw3-1.cloudferro.com/slim/fire"
 HAZARD_URL = f"{BASE_URL}/zambia_hazard_2025_v3_continuous_cogs.tif"
 DISTRICTS_URL = f"{BASE_URL}/zambia_districts.geojson"
 HAZARD_COLORS = ["#ffffcc", "#fed976", "#fd8d3c", "#e31a1c", "#800026"]
+PREDICTION_DISTRICTS = ("Mpika", "Lavushimanda")
+PREDICTION_PROVINCE = "Muchinga"
 
 # SLIM burned-area masks published monthly (2025-2026) and as a 2025 yearly composite.
 BURN_SCAR_BASE = f"{BASE_URL}/burnscar"
@@ -207,6 +210,38 @@ def get_districts() -> dict:
         return prepare_districts(response.json())
     except Exception as exc:
         raise LandscapeError("Could not load district boundaries. Please retry.") from exc
+
+
+@lru_cache(maxsize=16)
+def get_district_geometry(
+    names: tuple[str, ...],
+    province: str | None = None,
+):
+    """Return the union of named WGS84 district polygons."""
+    requested = {name.strip().casefold(): name.strip() for name in names if name.strip()}
+    if not requested:
+        raise LandscapeError("At least one district name is required")
+    province_key = province.strip().casefold() if province else None
+    matched: dict[str, object] = {}
+    for feature in get_districts().get("features", []):
+        properties = feature.get("properties", {})
+        district_name = str(properties.get("DISTRICT") or "").strip()
+        district_key = district_name.casefold()
+        feature_province = str(properties.get("PROVINCE") or "").strip().casefold()
+        if district_key in requested and (
+            province_key is None or feature_province == province_key
+        ):
+            matched[district_key] = shape(feature["geometry"])
+    missing = [requested[key] for key in requested.keys() - matched.keys()]
+    if missing:
+        location = f" in {province}" if province else ""
+        raise LandscapeError(
+            f"District boundaries not found{location}: {', '.join(sorted(missing))}"
+        )
+    geometry = unary_union(list(matched.values()))
+    if geometry.is_empty:
+        raise LandscapeError("Selected district boundaries are empty")
+    return geometry
 
 
 @lru_cache(maxsize=1)

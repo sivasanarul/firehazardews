@@ -65,7 +65,7 @@ window.SLIM_SCENARIOS = [
     available: [
       "FIRMS fire detections",
       "Weather-driven fire propagation forecast",
-      "Numerical Fire Weather Index",
+      "Normalized dekadal FWI raster",
       "District boundaries",
       "Burned area (SLIM · monthly & yearly)",
       ...ENVIRONMENTAL_CONTEXT,
@@ -79,12 +79,11 @@ window.SLIM_SCENARIOS = [
     ],
     defaults: ["show-fire", "show-districts"],
     fixedArea: {
-      label: "36LUM + 25 km buffer",
-      // 36LUM (EPSG:32736: E 300–400 km, N 8,600–8,700 km),
-      // expanded by 25 km and transformed to a WGS 84 query extent.
-      bbox: "30.926531,-12.889347,32.312213,-11.526451",
+      label: "Mpika + Lavushimanda",
+      // Combined WGS84 bounds of Mpika and Lavushimanda in Muchinga Province.
+      bbox: "30.871896,-13.435007,32.598708,-11.153688",
     },
-    note: "Select a FIRMS detection to forecast a weather-driven spread envelope for the next 3–7 days. Add Fire Weather Index, burned area, fuel, land cover, and precipitation for context. Risk prediction remains planned.",
+    note: "Select a FIRMS detection to forecast a weather-driven spread envelope for the next 3–7 days. Add normalized dekadal FWI, burned area, dry fuel, land cover, and precipitation for context. Risk prediction remains planned.",
   },
   {
     id: "restoration",

@@ -1124,9 +1124,6 @@
     const end = bounds.start <= today && today <= bounds.end ? today : bounds.end;
     $("start").value = start;
     $("end").value = end;
-    if ($("fwi-date")) {
-      $("fwi-date").value = today.startsWith(period) ? today : end;
-    }
     updatePeriodUi("month");
     refreshHeaderContext();
   }
@@ -1159,7 +1156,6 @@
     start.setUTCDate(start.getUTCDate() - days + 1);
     $("start").value = utcDateValue(start);
     $("end").value = utcDateValue(end);
-    if ($("fwi-date")) $("fwi-date").value = $("end").value;
     updatePeriodUi(active);
     refreshHeaderContext();
   }
@@ -1174,7 +1170,6 @@
     const bounds = monthBounds(previousMonth(current));
     $("start").value = bounds.start;
     $("end").value = bounds.end;
-    if ($("fwi-date")) $("fwi-date").value = bounds.end;
     updatePeriodUi(period);
     refreshHeaderContext();
   }
@@ -1216,14 +1211,8 @@
     });
     applyRollingPeriod(7, "7");
   } else if (supportsPropagation) {
-    // Prediction should start from recent FIRMS detections so the upcoming
-    // weather forecast is relevant to a potentially active ignition point.
-    const end = new Date();
-    const start = new Date(end);
-    start.setUTCDate(start.getUTCDate() - 6);
-    $("start").value = utcDateValue(start);
-    $("end").value = utcDateValue(end);
-    $("fwi-date").value = $("end").value;
+    $("start").value = "2026-09-01";
+    $("end").value = "2026-09-30";
     $("start").max = todayValue();
     $("end").max = todayValue();
     refreshHeaderContext();
@@ -1246,9 +1235,6 @@
     $("fire-display").disabled = !fire || busy || supportsPropagation;
     $("sensor").disabled = !fire || busy;
     $("show-fwi").disabled = !supportsFwi || busy;
-    $("fwi-date").disabled =
-      !supportsFwi || !$("show-fwi").checked || busy;
-    $("fwi-date").required = supportsFwi && $("show-fwi").checked;
     $("event-note").hidden = $("fire-display").value !== "events";
     for (const id of toggles) {
       const input = $(id);
@@ -2246,45 +2232,15 @@
     $("fwi-status").textContent =
       result.status.charAt(0).toUpperCase() + result.status.slice(1);
     $("fwi-status").dataset.status = result.status;
-    setText(
-      "fwi-value",
-      result.fwi == null ? "—" : `${number(result.fwi)} (dimensionless)`,
-    );
+    setText("fwi-value", result.scale || "normalized 0–1");
     setText("fwi-result-date", dateLabel(result.date));
-    setText(
-      "fwi-location",
-      result.location
-        ? `${Number(result.location.latitude).toFixed(4)}, ${Number(result.location.longitude).toFixed(4)}`
-        : "—",
-    );
-    $("fwi-sampled-row").hidden = !result.sampled_location;
-    setText(
-      "fwi-sampled-location",
-      result.sampled_location
-        ? `${Number(result.sampled_location.latitude).toFixed(4)}, ${Number(result.sampled_location.longitude).toFixed(4)}`
-        : "—",
-    );
     setText("fwi-source", result.source || "—");
-    setText("fwi-sampling", result.sampling || "point query");
     setText("fwi-coverage", result.coverage || "No area layer available");
-    $("fwi-statistics-row").hidden = !result.statistics;
-    setText(
-      "fwi-statistics",
-      result.statistics
-        ? `${number(result.statistics.cell_count)} cells · min ${number(result.statistics.min)} · mean ${number(result.statistics.mean)} · max ${number(result.statistics.max)}`
-        : "—",
-    );
-    setText(
-      "fwi-retrieved",
-      result.retrieval_time
-        ? new Date(result.retrieval_time).toLocaleString()
-        : "—",
-    );
     setText("fwi-message", result.message || "");
     if (!loaded)
       setText(
         "results-description",
-        "FWI area layer with a numerical value reported at its centre.",
+        "Normalized dekadal FWI raster for the selected period end.",
       );
     $("export").disabled = false;
     $("export").hidden = false;
@@ -2361,19 +2317,13 @@
     }
     if (has("fwi") && fwiResult) {
       const title = document.createElement("p");
-      title.textContent = `FWI area layer · centre ${number(fwiResult.fwi)}`;
+      title.textContent = `Normalized FWI · dekad ending ${dateLabel(fwiResult.date)}`;
       container.append(title);
-      if (fwiResult.statistics) {
-        const gradient = document.createElement("div");
-        gradient.className = "legend-gradient fwi-gradient";
-        const labels = document.createElement("p");
-        labels.textContent = `${number(fwiResult.statistics.min)} · Lower → ${number(fwiResult.statistics.max)} · Higher`;
-        container.append(gradient, labels);
-      } else {
-        const note = document.createElement("p");
-        note.textContent = "Provider-rendered GWIS WMS · colours are not sampled values";
-        container.append(note);
-      }
+      const gradient = document.createElement("div");
+      gradient.className = "legend-gradient fwi-gradient";
+      const labels = document.createElement("p");
+      labels.textContent = "0 · Lower → 1 · Higher";
+      container.append(gradient, labels);
     }
     if (has("districts"))
       row("#425951", "District boundaries · hover for name");
@@ -2454,8 +2404,6 @@
       "No fire observations loaded for this selection.",
     );
     $("fwi-result").hidden = true;
-    $("fwi-sampled-row").hidden = true;
-    $("fwi-statistics-row").hidden = true;
     $("fwi-status").removeAttribute("data-status");
     $("results-list").replaceChildren();
   }
@@ -2554,9 +2502,14 @@
       };
       if (mode !== "none")
         task("fire", "Fire activity", async () => {
+          const fireQuery = new URLSearchParams(query);
+          if (scenario?.id === "prediction") {
+            fireQuery.set("districts", "Mpika,Lavushimanda");
+            fireQuery.set("province", "Muchinga");
+          }
           const data = await json(
             (mode === "events" ? "/api/fire-events?" : "/api/fires?") +
-              new URLSearchParams(query),
+              fireQuery,
           );
           if (!Array.isArray(data.features))
             throw new Error("No valid observation collection was returned.");
@@ -2579,16 +2532,9 @@
         });
       if ($("show-fwi").checked)
         task("fwi", "Fire Weather Index", async () => {
-          const latitude = (bounds[0][0] + bounds[1][0]) / 2;
-          const longitude = (bounds[0][1] + bounds[1][1]) / 2;
           const url =
-            "/api/fire-weather-index?" +
-            new URLSearchParams({
-              date: $("fwi-date").value,
-              longitude: String(longitude),
-              latitude: String(latitude),
-              bbox: $("bbox").value,
-            });
+            "/api/fire-weather-index/cog-selection?" +
+            new URLSearchParams({ end: $("end").value });
           let result;
           try {
             result = await json(url);
@@ -2597,63 +2543,16 @@
             throw error;
           }
           renderFwi(result);
-          if (result.status === "available" || result.raster_url) {
-            if (result.raster_url?.includes("{z}")) {
-              tiles(
-                "fwi",
-                "FWI area layer",
-                result.raster_url,
-                {
-                  opacity: Number($("fwi-opacity").value) / 100,
-                  attribution: "GWIS Fire Weather Index",
-                },
-                run,
-              );
-            } else if (result.raster_url && result.extent) {
-              const [west, south, east, north] = result.extent;
-              const layer = L.imageOverlay(
-                result.raster_url,
-                [[south, west], [north, east]],
-                {
-                  opacity: Number($("fwi-opacity").value) / 100,
-                  zIndex: tileZIndex("fwi"),
-                },
-              );
-              overlays.set("fwi", layer);
-              state("fwi", "FWI numerical area layer loading", {
-                pending: true,
-              });
-              layer.on("load", () => {
-                if (run === generation)
-                  state("fwi", `FWI numerical grid loaded from ${result.source}`);
-              });
-              layer.on("error", () => {
-                if (run === generation)
-                  state("fwi", "FWI numerical area layer failed", {
-                    error: true,
-                  });
-              });
-              layer.addTo(datasetMap("fwi"));
-            } else {
-              const markerLocation = result.sampled_location || result.location;
-              const marker = L.circleMarker(
-                [markerLocation.latitude, markerLocation.longitude],
-                {
-                  radius: 7,
-                  color: "#8f432c",
-                  weight: 2,
-                  fillColor: "#ed9453",
-                  fillOpacity: 0.9,
-                },
-              ).addTo(datasetMap("fwi"));
-              overlays.set("fwi", marker);
-              state("fwi", `FWI ${number(result.fwi)} loaded from ${result.source}`);
-            }
-          } else if (result.status === "pending") {
-            state("fwi", "FWI pending in the EWDS download queue");
-          } else {
-            state("fwi", `FWI unavailable: ${result.message || "no numerical value"}`);
-          }
+          tiles(
+            "fwi",
+            "Normalized FWI",
+            result.raster_url,
+            {
+              opacity: Number($("fwi-opacity").value) / 100,
+              attribution: "SLIM normalized dekadal FWI",
+            },
+            run,
+          );
           $("workspace-tabs").hidden = false;
           enableFullControls();
         });

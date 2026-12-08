@@ -6,6 +6,7 @@ import json
 import os
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 
 import geopandas as gpd
 import pandas as pd
@@ -13,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from shapely.geometry import mapping
 
 try:
     from .cdse_client import (
@@ -27,11 +29,17 @@ try:
         search_satellite_acquisitions,
     )
     from .fire_weather_client import FireWeatherError, FireWeatherUnavailable, failed_fire_weather_result, get_ewds_fwi_raster, get_fire_weather_index, get_gwis_fwi_raster, get_gwis_fwi_tile
-    from .landscape_client import LandscapeError, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
+    from .landscape_client import LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
     from .burned_area_client import BurnedAreaError, get_burned_area_tile
     from .consolidate_15days import consolidate_fire_events
     from .firms_client import FirmsClient, FirmsError, parse_bbox
     from .fuel_client import FuelError, get_fuel_tile, GWIS_FUEL_LAYER
+    from .fwi_cog_client import (
+        FwiCogError,
+        FwiCogUnavailable,
+        get_fwi_cog_tile,
+        latest_fwi_cog_on_or_before,
+    )
     from .landcover_client import (
         LandCoverError,
         closest_landcover_year,
@@ -57,11 +65,17 @@ except ImportError:  # Allow: python slim_fire/fire_api.py
         search_satellite_acquisitions,
     )
     from fire_weather_client import FireWeatherError, FireWeatherUnavailable, failed_fire_weather_result, get_ewds_fwi_raster, get_fire_weather_index, get_gwis_fwi_raster, get_gwis_fwi_tile
-    from landscape_client import LandscapeError, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
+    from landscape_client import LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
     from burned_area_client import BurnedAreaError, get_burned_area_tile
     from consolidate_15days import consolidate_fire_events
     from firms_client import FirmsClient, FirmsError, parse_bbox
     from fuel_client import FuelError, get_fuel_tile, GWIS_FUEL_LAYER
+    from fwi_cog_client import (
+        FwiCogError,
+        FwiCogUnavailable,
+        get_fwi_cog_tile,
+        latest_fwi_cog_on_or_before,
+    )
     from landcover_client import (
         LandCoverError,
         closest_landcover_year,
@@ -202,6 +216,29 @@ def restrict_firms_to_boundary(
     return normalized.loc[mask].copy()
 
 
+def restrict_firms_to_districts(
+    fires: gpd.GeoDataFrame,
+    district_names: tuple[str, ...],
+    province: str | None = None,
+) -> gpd.GeoDataFrame:
+    """Keep only FIRMS detections inside the selected district polygons."""
+    if fires.empty:
+        return fires
+    if fires.crs is None:
+        raise FirmsBoundaryError("FIRMS detections have no coordinate reference system")
+    try:
+        geometry = get_district_geometry(district_names, province)
+        normalized = fires.to_crs("EPSG:4326")
+        mask = normalized.geometry.intersects(geometry)
+    except LandscapeError:
+        raise
+    except Exception as exc:
+        raise FirmsBoundaryError(
+            f"Could not filter FIRMS detections by district: {exc}"
+        ) from exc
+    return normalized.loc[mask].copy()
+
+
 def load_firms_from_gpkg(bbox: str, start: date, end: date) -> gpd.GeoDataFrame | None:
     """
     Try to load FIRMS data from a preloaded GeoPackage file.
@@ -336,7 +373,14 @@ def load_precipitation_from_gpkg(
         return None
 
 
-def get_fire_data(bbox: str, start: date, end: date, sensor: str):
+def get_fire_data(
+    bbox: str,
+    start: date,
+    end: date,
+    sensor: str,
+    district_names: tuple[str, ...] = (),
+    province: str | None = None,
+):
     """
     Fetch FIRMS data constrained to the configured region.
     
@@ -385,6 +429,10 @@ def get_fire_data(bbox: str, start: date, end: date, sensor: str):
             before = len(gdf)
             gdf = restrict_firms_to_boundary(gdf, boundary)
             print(f"[FIRMS] Boundary filter retained {len(gdf)} of {before} records")
+        if district_names:
+            before = len(gdf)
+            gdf = restrict_firms_to_districts(gdf, district_names, province)
+            print(f"[FIRMS] District filter retained {len(gdf)} of {before} records")
         
         # Convert all datetime columns to strings for JSON serialization
         for col in gdf.columns:
@@ -398,6 +446,8 @@ def get_fire_data(bbox: str, start: date, end: date, sensor: str):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except FirmsBoundaryError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except LandscapeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/health")
@@ -497,9 +547,14 @@ def fires(
     start: date = Query(...),
     end: date = Query(...),
     sensor: str = Query("all"),
+    districts: str | None = Query(None),
+    province: str | None = Query(None),
 ) -> JSONResponse:
     """Return active-fire detections as a GeoJSON FeatureCollection."""
-    gdf = get_fire_data(bbox, start, end, sensor)
+    district_names = tuple(
+        name.strip() for name in (districts or "").split(",") if name.strip()
+    )
+    gdf = get_fire_data(bbox, start, end, sensor, district_names, province)
     return JSONResponse(content=json.loads(gdf.to_json(drop_id=True, na="null")))
 
 
@@ -558,6 +613,75 @@ def fire_weather_index(
         content=result,
         status_code=status_code,
         headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/api/fire-weather-index/cog-selection")
+def fire_weather_index_cog_selection(end: date = Query(...)) -> dict:
+    """Select the latest normalized dekadal FWI COG ending on or before end."""
+    try:
+        cog = latest_fwi_cog_on_or_before(end)
+    except FwiCogUnavailable as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FwiCogError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {
+        "date": cog.dekad_end.isoformat(),
+        "end_date": end.isoformat(),
+        "status": "available",
+        "source": "SLIM normalized dekadal FWI COG",
+        "scale": "normalized 0–1",
+        "coverage": "Mpika and Lavushimanda districts, Muchinga",
+        "raster_url": (
+            f"/api/fire-weather-index/cogs/{cog.dekad_end.isoformat()}"
+            f"/{{z}}/{{x}}/{{y}}.png?scope=prediction"
+            f"&revision={quote(cog.revision, safe='')}"
+        ),
+        "message": (
+            f"Showing the latest available dekad ending on or before "
+            f"{end.isoformat()}."
+        ),
+    }
+
+
+@app.get(
+    "/api/fire-weather-index/cogs/{cog_date}/{z}/{x}/{y}.png",
+    include_in_schema=False,
+)
+def fire_weather_index_cog_tile(
+    cog_date: date, z: int, x: int, y: int,
+    revision: str | None = Query(None, min_length=1, max_length=128),
+    scope: str | None = Query(None, pattern="^prediction$"),
+) -> Response:
+    """Render one tile from the complete selected dekadal FWI COG."""
+    try:
+        clip_geometry = None
+        clip_cache_key = "full"
+        if scope == "prediction":
+            clip_geometry = mapping(
+                get_district_geometry(PREDICTION_DISTRICTS, PREDICTION_PROVINCE)
+            )
+            clip_cache_key = "prediction-mpika-lavushimanda-v1"
+        content = get_fwi_cog_tile(
+            x=x,
+            y=y,
+            z=z,
+            dekad_end=cog_date,
+            cache_dir=os.getenv("FWI_COG_CACHE_DIR", ".cache/fwi_cogs"),
+            revision=revision,
+            clip_geometry=clip_geometry,
+            clip_cache_key=clip_cache_key,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FwiCogError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except LandscapeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return Response(
+        content=content,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400" if revision else "no-cache"},
     )
 
 

@@ -51,6 +51,22 @@ class LandscapeTests(unittest.TestCase):
         self.assertEqual(summary[0]["province"], "Eastern")
         self.assertEqual(summary[1]["bbox"], [27.0, -14.0, 28.0, -13.0])
 
+    def test_named_district_geometry_unions_only_requested_province(self):
+        data = {"type": "FeatureCollection", "features": [
+            {"type": "Feature", "properties": {"DISTRICT": "Mpika", "PROVINCE": "Muchinga"},
+             "geometry": {"type": "Polygon", "coordinates": [[[31, -13], [32, -13], [32, -12], [31, -13]]]}},
+            {"type": "Feature", "properties": {"DISTRICT": "Lavushimanda", "PROVINCE": "Muchinga"},
+             "geometry": {"type": "Polygon", "coordinates": [[[30, -14], [31, -14], [31, -13], [30, -14]]]}},
+            {"type": "Feature", "properties": {"DISTRICT": "Mpika", "PROVINCE": "Elsewhere"},
+             "geometry": {"type": "Polygon", "coordinates": [[[20, -10], [21, -10], [21, -9], [20, -10]]]}},
+        ]}
+        landscape.get_district_geometry.cache_clear()
+        with patch.object(landscape, "get_districts", return_value=data):
+            geometry = landscape.get_district_geometry(
+                ("Mpika", "Lavushimanda"), "Muchinga"
+            )
+        self.assertEqual(geometry.bounds, (30.0, -14.0, 32.0, -12.0))
+
     def test_burn_mask_periods_and_urls(self):
         name = lambda url: url.rsplit("/", 1)[-1]
         self.assertEqual(name(landscape.burn_mask_url("yearly")),

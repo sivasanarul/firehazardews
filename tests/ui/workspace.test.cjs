@@ -511,6 +511,13 @@ test("fire results update metrics, safe popups, result navigation, and export av
   assert.match($("legend-content").textContent, /size by FRP/i);
   assert.match($("legend-content").textContent, /colour shows observation date/i);
   assert.ok(calls.some((url) => url.includes(`start=${rollingStart(7)}`)));
+  const responseFireRequest = calls.find((url) => url.startsWith("/api/fires?"));
+  const responseFireParams = new URL(
+    responseFireRequest,
+    "http://localhost",
+  ).searchParams;
+  assert.equal(responseFireParams.get("districts"), null);
+  assert.equal(responseFireParams.get("province"), null);
   $("results-list").firstChild.click();
   assert.equal(layers.find((layer) => layer.kind === "feature").open, true);
   assert.equal(mapCalls.at(-1)[0], "setView");
@@ -1143,7 +1150,11 @@ test("prediction loads FIRMS and forecasts spread when a detection is selected",
   assert.equal($("propagation-settings").hidden, false);
   assert.equal($("fire-display").disabled, true);
   await submit();
-  assert.ok(calls.some((url) => url.startsWith("/api/fires?")));
+  const firesRequest = calls.find((url) => url.startsWith("/api/fires?"));
+  assert.ok(firesRequest);
+  const firesParams = new URL(firesRequest, "http://localhost").searchParams;
+  assert.equal(firesParams.get("districts"), "Mpika,Lavushimanda");
+  assert.equal(firesParams.get("province"), "Muchinga");
   $("results-list").firstChild.click();
   await flush();
   await flush();
@@ -1157,7 +1168,7 @@ test("prediction loads FIRMS and forecasts spread when a detection is selected",
   assert.ok(layers.some((layer) => layer.kind === "geojson"));
 });
 
-test("prediction fixes the monitoring area to 36LUM with a 25 km buffer", async (t) => {
+test("prediction fixes the monitoring area to Mpika and Lavushimanda", async (t) => {
   const { window, $, calls, mapCalls, submit } = setup(
     t,
     {},
@@ -1167,10 +1178,10 @@ test("prediction fixes the monitoring area to 36LUM with a 25 km buffer", async 
   assert.equal($("region").value, "fixed");
   assert.equal($("region").disabled, false);
   assert.equal($("region").getAttribute("aria-readonly"), "true");
-  assert.equal($("region").selectedOptions[0].textContent, "36LUM + 25 km buffer");
+  assert.equal($("region").selectedOptions[0].textContent, "Mpika + Lavushimanda");
   assert.equal(
     $("bbox").value,
-    "30.926531,-12.889347,32.312213,-11.526451",
+    "30.871896,-13.435007,32.598708,-11.153688",
   );
   assert.equal($("use-map").hidden, true);
   assert.equal(
@@ -1179,7 +1190,7 @@ test("prediction fixes the monitoring area to 36LUM with a 25 km buffer", async 
   );
   assert.match(
     window.document.querySelector(".fixed-area-note").textContent,
-    /36LUM.*25 km/,
+    /Mpika.*Lavushimanda.*Muchinga/,
   );
   const fitsBeforeClick = mapCalls.filter(([name]) => name === "fitBounds").length;
   $("region").click();
@@ -1194,7 +1205,7 @@ test("prediction fixes the monitoring area to 36LUM with a 25 km buffer", async 
       (url) =>
         url.startsWith("/api/fires?") &&
         new URL(url, "http://localhost").searchParams.get("bbox") ===
-          "30.926531,-12.889347,32.312213,-11.526451",
+          "30.871896,-13.435007,32.598708,-11.153688",
     ),
   );
 });
@@ -1297,65 +1308,82 @@ test("Detection offers quick, monthly, and custom periods", async (t) => {
   assert.equal($("custom-period-fields").hidden, false);
 });
 
-test("prediction loads numerical FWI at the selected extent centre", async (t) => {
+test("prediction defaults to September 2026 and uses its end date for FWI", async (t) => {
+  const { $, change, submit, calls } = setup(
+    t,
+    {
+      "/api/fire-weather-index/cog-selection": {
+        date: "2026-09-30",
+        status: "available",
+        raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",
+      },
+    },
+    { scenario: "prediction" },
+  );
+  assert.equal($("start").value, "2026-09-01");
+  assert.equal($("end").value, "2026-09-30");
+  change("show-fire", false);
+  change("show-fwi", true);
+  await submit();
+  const request = calls.find((url) =>
+    url.startsWith("/api/fire-weather-index/cog-selection?"),
+  );
+  assert.equal(new URL(request, "http://localhost").searchParams.get("end"), "2026-09-30");
+  change("start", "2026-08-01");
+  change("end", "2026-08-31");
+  assert.equal($("start").value, "2026-08-01");
+  assert.equal($("end").value, "2026-08-31");
+});
+
+test("prediction selects the latest FWI dekad on or before the period end", async (t) => {
   const result = {
-    date: "2026-10-13",
-    location: { longitude: 27.85, latitude: -13.15 },
-    source: "GWIS numerical FWI",
-    product: "fire_weather_index",
-    fwi: 12.4,
-    unit: "dimensionless",
-    retrieval_time: "2026-10-13T12:00:00+00:00",
+    date: "2026-09-30",
+    end_date: "2026-10-13",
+    source: "SLIM normalized dekadal FWI COG",
+    scale: "normalized 0–1",
     status: "available",
-    sampling: "point query",
-    extent: [21.9, -18.1, 33.8, -8.2],
-    coverage: "single provider-rendered WMS image across selected extent",
-    raster_url:
-      "/api/fire-weather-index/gwis/raster.png?date=2026-10-13&bbox=21.9%2C-18.1%2C33.8%2C-8.2",
+    coverage: "Mpika and Lavushimanda districts, Muchinga",
+    message: "Showing the latest available dekad.",
+    raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",
   };
   const { $, change, submit, calls, layers } = setup(
     t,
-    { "/api/fire-weather-index": result },
+    { "/api/fire-weather-index/cog-selection": result },
     { scenario: "prediction" },
   );
   assert.equal($("fwi-card").hidden, false);
+  assert.equal($("show-fuel").closest(".layer-card").hidden, false);
   change("show-fwi", true);
-  change("fwi-date", result.date);
+  change("start", "2026-10-07");
+  change("end", result.end_date);
   await submit();
-  const request = calls.find((url) => url.startsWith("/api/fire-weather-index?"));
+  const request = calls.find((url) =>
+    url.startsWith("/api/fire-weather-index/cog-selection?"),
+  );
   assert.ok(request);
   const params = new URL(request, "http://localhost").searchParams;
-  assert.equal(params.get("date"), result.date);
-  assert.ok(Math.abs(Number(params.get("longitude")) - 31.619372) < 1e-10);
-  assert.ok(Math.abs(Number(params.get("latitude")) + 12.207899) < 1e-10);
-  assert.equal(
-    params.get("bbox"),
-    "30.926531,-12.889347,32.312213,-11.526451",
-  );
+  assert.equal(params.get("end"), result.end_date);
+  assert.equal($("fwi-date"), null);
   assert.equal($("fwi-status").textContent, "Available");
-  assert.match($("fwi-value").textContent, /12.4.*dimensionless/);
-  assert.equal($("fwi-source").textContent, "GWIS numerical FWI");
-  assert.equal($("fwi-sampling").textContent, "point query");
-  assert.ok(layers.some((layer) => layer.kind === "image" && layer.url === result.raster_url));
-  assert.match($("legend-content").textContent, /FWI area layer.*12.4/);
+  assert.equal($("fwi-value").textContent, "normalized 0–1");
+  assert.match($("fwi-result-date").textContent, /2026/);
+  assert.equal($("fwi-source").textContent, "SLIM normalized dekadal FWI COG");
+  assert.equal(
+    $("fwi-coverage").textContent,
+    "Mpika and Lavushimanda districts, Muchinga",
+  );
+  assert.ok(layers.some((layer) => layer.url === result.raster_url));
+  assert.match($("legend-content").textContent, /Normalized FWI · dekad ending/);
+  assert.match($("legend-content").textContent, /0 · Lower → 1 · Higher/);
   assert.equal($("export").disabled, false);
 });
 
-test("queued EWDS FWI is shown as pending without a point marker", async (t) => {
-  const { $, change, submit, layers } = setup(
+test("FWI selection errors are reported when no earlier catalogue COG exists", async (t) => {
+  const { $, change, submit } = setup(
     t,
     {
-      "/api/fire-weather-index": {
-        date: "2020-07-01",
-        location: { longitude: 27.85, latitude: -13.15 },
-        source: "Copernicus EWDS ERA5 historical FWI",
-        product: "fire_weather_index",
-        fwi: null,
-        unit: "dimensionless",
-        retrieval_time: "2026-10-13T12:00:00+00:00",
-        status: "pending",
-        sampling: "nearest grid cell",
-        message: "EWDS download is queued or processing.",
+      "/api/fire-weather-index/cog-selection": {
+        error: "No normalized FWI COG is available on or before 2020-07-01",
       },
     },
     { scenario: "prediction" },
@@ -1364,47 +1392,38 @@ test("queued EWDS FWI is shown as pending without a point marker", async (t) => 
   change("show-burn", false);
   change("show-districts", false);
   change("show-fwi", true);
-  change("fwi-date", "2020-07-01");
+  change("start", "2020-06-25");
+  change("end", "2020-07-01");
   await submit();
-  assert.equal($("fwi-status").textContent, "Pending");
-  assert.match($("fwi-message").textContent, /queued/);
-  assert.equal(layers.some((layer) => layer.kind === "marker"), false);
-  assert.equal($("activity-panel").hidden, false);
+  assert.match($("status").textContent, /No normalized FWI COG is available/);
+  assert.equal($("status").dataset.state, "error");
 });
 
-test("available EWDS FWI displays the numerical grid over the selected extent", async (t) => {
+test("normalized FWI uses a tile layer without clipping to the selected extent", async (t) => {
   const result = {
-    date: "2020-07-01",
-    location: { longitude: 27.85, latitude: -13.15 },
-    sampled_location: { longitude: 27.75, latitude: -13.25 },
-    extent: [21.9, -18.1, 33.8, -8.2],
-    source: "Copernicus EWDS ERA5 historical FWI",
-    fwi: 8.5,
-    unit: "dimensionless",
-    retrieval_time: "2026-10-14T08:00:00+00:00",
+    date: "2026-09-30",
+    end_date: "2026-10-13",
+    source: "SLIM normalized dekadal FWI COG",
+    scale: "normalized 0–1",
     status: "available",
-    sampling: "nearest grid cell",
-    coverage: "numerical raster across selected extent",
-    raster_url: "/api/fire-weather-index/rasters/abc.png",
-    statistics: { min: 1, mean: 9.2, max: 23, cell_count: 1200 },
+    coverage: "Mpika and Lavushimanda districts, Muchinga",
+    raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",
   };
   const { $, change, submit, layers } = setup(
     t,
-    { "/api/fire-weather-index": result },
+    { "/api/fire-weather-index/cog-selection": result },
     { scenario: "prediction" },
   );
   change("show-fwi", true);
-  change("fwi-date", result.date);
+  change("start", "2026-10-07");
+  change("end", result.end_date);
   await submit();
-  const image = layers.find((layer) => layer.kind === "image");
-  assert.equal(image.url, result.raster_url);
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(image.bounds)),
-    [[-18.1, 21.9], [-8.2, 33.8]],
+  assert.ok(layers.some((layer) => layer.url === result.raster_url));
+  assert.match(result.raster_url, /\{z\}\/\{x\}\/\{y\}\.png$/);
+  assert.equal(
+    $("fwi-coverage").textContent,
+    "Mpika and Lavushimanda districts, Muchinga",
   );
-  assert.match($("fwi-statistics").textContent, /1,200 cells.*min 1.*mean 9.2.*max 23/);
-  assert.equal($("fwi-sampled-location").textContent, "-13.2500, 27.7500");
-  assert.match($("legend-content").textContent, /1.*Lower.*23.*Higher/);
 });
 
 test("prevention hides the SLIM burn mask", async (t) => {
@@ -1781,23 +1800,20 @@ test("prediction keeps its layer comparison beside precipitation", async (t) => 
   assert.equal($("weather-forecast-panel").hidden, false);
 });
 
-test("the FWI area layer gets its own synchronized comparison panel", async (t) => {
+test("the normalized FWI COG gets its own synchronized comparison panel", async (t) => {
   const fwi = {
-    date: "2026-10-13",
-    location: { longitude: 27.85, latitude: -13.15 },
-    source: "GWIS numerical FWI",
-    fwi: 12.4,
-    unit: "dimensionless",
+    date: "2026-09-30",
+    end_date: "2026-10-13",
+    source: "SLIM normalized dekadal FWI COG",
+    scale: "normalized 0–1",
     status: "available",
-    sampling: "point query",
-    extent: [21.9, -18.1, 33.8, -8.2],
-    coverage: "single provider-rendered WMS image across selected extent",
-    raster_url: "/api/fire-weather-index/gwis/raster.png?date=2026-10-13",
+    coverage: "Mpika and Lavushimanda districts, Muchinga",
+    raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",
   };
   const { change, submit, $, maps, layers } = setup(
     t,
     {
-      "/api/fire-weather-index": fwi,
+      "/api/fire-weather-index/cog-selection": fwi,
       "/api/land-cover/selection": { year: 2024, resolution_m: 10 },
     },
     { scenario: "prediction" },
@@ -1814,10 +1830,11 @@ test("the FWI area layer gets its own synchronized comparison panel", async (t) 
     "Fire Weather Index",
   ]);
   const image = layers.find((layer) => layer.url === fwi.raster_url);
+  assert.ok(image);
   assert.equal(image.target, maps[2]);
   assert.equal($("map-view").disabled, false);
   const panels = [...$("comparison-grid").querySelectorAll(".comparison-panel")];
-  assert.match(panels[1].textContent, /FWI area layer.*12.4/);
+  assert.match(panels[1].textContent, /Normalized FWI · dekad ending/);
 });
 
 test("selecting all five comparison layers keeps the single map with a note", async (t) => {

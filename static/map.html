@@ -528,12 +528,11 @@
                   /><span>Fire Weather Index (FWI)</span></label
                 >
                 <p class="field-note">
-                  FWI across the selected area, with its centre value reported
-                  numerically.
+                  The selected end date chooses the latest available dekadal
+                  FWI raster on or before that date, masked to Mpika and
+                  Lavushimanda districts.
                 </p>
                 <div class="layer-settings" id="fwi-settings" hidden>
-                  <label for="fwi-date">FWI date</label
-                  ><input id="fwi-date" type="date" />
                   <label class="range-label" for="fwi-opacity"
                     >Opacity<output id="fwi-opacity-value">70%</output></label
                   ><input
@@ -544,9 +543,8 @@
                     value="70"
                   />
                   <p class="field-note">
-                    Recent dates show the official GWIS WMS and query its centre
-                    numerically. Earlier dates show the downloaded EWDS
-                    numerical grid and may remain pending while queued.
+                    Values are normalized from 0 to 1. The dekad end is read
+                    from each COG filename.
                   </p>
                 </div>
               </div>
@@ -811,19 +809,10 @@
                 <span class="status-pill" id="fwi-status">Unavailable</span>
               </div>
               <dl>
-                <div><dt>FWI</dt><dd id="fwi-value">—</dd></div>
-                <div><dt>Date</dt><dd id="fwi-result-date">—</dd></div>
-                <div><dt>Requested location</dt><dd id="fwi-location">—</dd></div>
-                <div id="fwi-sampled-row" hidden>
-                  <dt>Sampled grid cell</dt><dd id="fwi-sampled-location">—</dd>
-                </div>
+                <div><dt>Scale</dt><dd id="fwi-value">0–1 normalized</dd></div>
+                <div><dt>Dekad end</dt><dd id="fwi-result-date">—</dd></div>
                 <div><dt>Source</dt><dd id="fwi-source">—</dd></div>
-                <div><dt>Sampling</dt><dd id="fwi-sampling">—</dd></div>
-                <div><dt>Area layer</dt><dd id="fwi-coverage">—</dd></div>
-                <div id="fwi-statistics-row" hidden>
-                  <dt>Area cells</dt><dd id="fwi-statistics">—</dd>
-                </div>
-                <div><dt>Retrieved</dt><dd id="fwi-retrieved">—</dd></div>
+                <div><dt>Coverage</dt><dd id="fwi-coverage">—</dd></div>
               </dl>
               <p class="field-note" id="fwi-message"></p>
             </article>
@@ -1027,11 +1016,9 @@
         </dd>
         <dt>Fire Weather Index (FWI)</dt>
         <dd>
-          Dimensionless centre-point value plus an extent-wide layer. Today and
-          the previous six UTC calendar days use the provider-rendered GWIS WMS;
-          its colours are not used to calculate the centre value. Earlier dates
-          display the Copernicus EWDS numerical grid and use nearest-grid-cell
-          sampling for the reported centre value. This is not a polygon average.
+          A normalized 0–1 dekadal raster. The selected end date uses the latest
+          COG whose filename's dekad-end date is on or before it. Each COG keeps
+          only Mpika and Lavushimanda districts in Muchinga Province.
         </dd>
         <dt>Hazard index · 2025</dt>
         <dd>
