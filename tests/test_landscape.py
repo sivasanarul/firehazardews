@@ -15,14 +15,23 @@ from fire_api import app
 
 
 class LandscapeTests(unittest.TestCase):
-    def test_fixed_palette_zero_and_nodata(self):
+    def test_hazard_colormaps_have_twenty_discrete_steps_and_mask_nodata(self):
         values = np.array([[0, .5, 1, -9999, float("nan")]])
-        pixels = np.array(Image.open(BytesIO(landscape.colorize_hazard(values, np.ones_like(values)))))
-        self.assertEqual(pixels[0, 0].tolist(), [255, 255, 204, 255])
-        self.assertEqual(pixels[0, 2].tolist(), [128, 0, 38, 255])
-        self.assertEqual(pixels[0, 3:, 3].tolist(), [0, 0])
+        for name, palette in landscape.HAZARD_COLORMAPS.items():
+            self.assertEqual(len(palette), 20)
+            self.assertEqual(len(set(palette)), 20)
+            pixels = np.array(Image.open(BytesIO(
+                landscape.colorize_hazard(values, np.ones_like(values), name)
+            )))
+            first = [int(palette[0][index:index + 2], 16) for index in (1, 3, 5)]
+            last = [int(palette[-1][index:index + 2], 16) for index in (1, 3, 5)]
+            self.assertEqual(pixels[0, 0].tolist(), [*first, 255])
+            self.assertEqual(pixels[0, 2].tolist(), [*last, 255])
+            self.assertEqual(pixels[0, 3:, 3].tolist(), [0, 0])
         masked = np.array(Image.open(BytesIO(landscape.colorize_hazard(np.array([[.5]]), np.zeros((1, 1))))))
         self.assertEqual(masked[0, 0, 3], 0)
+        with self.assertRaises(ValueError):
+            landscape.colorize_hazard(values, np.ones_like(values), "unknown")
 
     def test_projected_districts_return_lonlat_and_names(self):
         data = {"type": "FeatureCollection", "crs": {"properties": {"name": "EPSG:3857"}}, "features": [
@@ -132,7 +141,19 @@ class LandscapeTests(unittest.TestCase):
     def test_api_validation_and_source_failures(self):
         client = TestClient(app)
         self.assertEqual(client.get("/api/hazard/tiles/2/99/0.png").status_code, 422)
-        self.assertEqual(client.get("/api/hazard/style").json()["year"], 2025)
+        hazard_style = client.get("/api/hazard/style").json()
+        self.assertEqual(hazard_style["year"], 2025)
+        self.assertEqual(hazard_style["colormap"], "turbo")
+        self.assertEqual(hazard_style["steps"], 20)
+        self.assertEqual(len(hazard_style["colors"]), 20)
+        self.assertEqual(
+            client.get("/api/hazard/style?colormap=reds").json()["colormap"],
+            "reds",
+        )
+        self.assertEqual(
+            client.get("/api/hazard/style?colormap=unknown").status_code,
+            422,
+        )
         with patch("fire_api.get_districts", side_effect=landscape.LandscapeError("Source unavailable")):
             self.assertEqual(client.get("/api/districts").status_code, 502)
         with patch("fire_api.get_district_summary", side_effect=landscape.LandscapeError("Source unavailable")):

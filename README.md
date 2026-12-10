@@ -148,6 +148,10 @@ existing map design with scenario-specific guidance and layer defaults:
 - `/map?scenario=prediction`: Prediction; fixed to Mpika and Lavushimanda districts in Muchinga Province, with FIRMS ignition points restricted to those districts, a 3–7 day weather-driven propagation forecast, district-masked FWI, vegetation fuel, and optional landscape context.
 - `/map?scenario=restoration`: Restoration & adaptation; fixed to MGRS tile 36LUM with synchronized monthly burned-area and recovery-status COGs, plus land cover and districts.
 
+Scenario 1 renders the annual hazard index with a user-selectable **Turbo** or
+**Reds** colour map. Both palettes use 20 discrete steps, and changing the
+selection refreshes the hazard tiles and legend on the next **Update map**.
+
 `/map` and unknown scenario values default to detection. The header's
 **All scenarios** link returns to the landing page. No observation data loads until
 **Explore map** is selected. FIRMS detections are available in scenarios 2 and 3;

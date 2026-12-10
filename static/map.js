@@ -637,6 +637,7 @@
       title.textContent = comparisonTitles[key];
       const legend = document.createElement("details");
       legend.className = "comparison-legend";
+      legend.open = scenario?.id === "prevention";
       const summary = document.createElement("summary");
       summary.textContent = "Legend and opacity";
       const legendContent = document.createElement("div");
@@ -2523,10 +2524,15 @@
       row("#425951", "District boundaries · hover for name");
     if (has("hazard") && hazardStyle) {
       const title = document.createElement("p");
-      title.textContent = `Hazard index · ${hazardStyle.year}`;
+      title.textContent = `Hazard index · ${hazardStyle.year} · ${hazardStyle.colormap_label} · ${hazardStyle.steps} steps`;
       const gradient = document.createElement("div");
       gradient.className = "legend-gradient";
-      gradient.style.background = `linear-gradient(to right, ${hazardStyle.colors.join(",")})`;
+      const stepWidth = 100 / hazardStyle.colors.length;
+      const colorStops = hazardStyle.colors.flatMap((color, index) => [
+        `${color} ${(index * stepWidth).toFixed(3)}%`,
+        `${color} ${((index + 1) * stepWidth).toFixed(3)}%`,
+      ]);
+      gradient.style.background = `linear-gradient(to right, ${colorStops.join(",")})`;
       const labels = document.createElement("p");
       labels.textContent = `${hazardStyle.min} · Lower → ${hazardStyle.max} · Higher`;
       container.append(title, gradient, labels);
@@ -2767,11 +2773,13 @@
         });
       if ($("show-hazard").checked)
         task("hazard", "Hazard 2025", async () => {
-          hazardStyle = await json("/api/hazard/style");
+          const colormap = $("hazard-colormap").value;
+          const paletteQuery = new URLSearchParams({ colormap });
+          hazardStyle = await json(`/api/hazard/style?${paletteQuery}`);
           tiles(
             "hazard",
             "Hazard 2025",
-            "/api/hazard/tiles/{z}/{x}/{y}.png",
+            `/api/hazard/tiles/{z}/{x}/{y}.png?${paletteQuery}`,
             {
               opacity: Number($("hazard-opacity").value) / 100,
               attribution: "SLIM hazard index 2025",

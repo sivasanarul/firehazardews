@@ -828,8 +828,11 @@ def districts_summary() -> JSONResponse:
 
 
 @app.get("/api/hazard/style")
-def hazard_metadata() -> dict:
-    return hazard_style()
+def hazard_metadata(colormap: str = Query("turbo")) -> dict:
+    try:
+        return hazard_style(colormap)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/burn/style")
@@ -963,9 +966,20 @@ def recovery_tile(z: int, x: int, y: int) -> Response:
 
 
 @app.get("/api/hazard/tiles/{z}/{x}/{y}.png", include_in_schema=False)
-def hazard_tile(z: int, x: int, y: int) -> Response:
+def hazard_tile(
+    z: int,
+    x: int,
+    y: int,
+    colormap: str = Query("turbo"),
+) -> Response:
     try:
-        content = get_hazard_tile(x, y, z, os.getenv("HAZARD_CACHE_DIR", ".cache/hazard"))
+        content = get_hazard_tile(
+            x,
+            y,
+            z,
+            os.getenv("HAZARD_CACHE_DIR", ".cache/hazard"),
+            colormap=colormap,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except LandscapeError as exc:

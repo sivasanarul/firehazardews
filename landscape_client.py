@@ -26,7 +26,46 @@ except ImportError:
 BASE_URL = "https://s3.waw3-1.cloudferro.com/slim/fire"
 HAZARD_URL = f"{BASE_URL}/zambia_hazard_2025_v3_continuous_cogs.tif"
 DISTRICTS_URL = f"{BASE_URL}/zambia_districts.geojson"
-HAZARD_COLORS = ["#ffffcc", "#fed976", "#fd8d3c", "#e31a1c", "#800026"]
+
+
+def _palette_steps(anchors: tuple[str, ...], steps: int = 20) -> tuple[str, ...]:
+    """Interpolate colour anchors into a fixed number of discrete classes."""
+    source = np.array(
+        [[int(color[index:index + 2], 16) for index in (1, 3, 5)] for color in anchors],
+        dtype=float,
+    )
+    source_positions = np.linspace(0, 1, len(source))
+    target_positions = np.linspace(0, 1, steps)
+    channels = [
+        np.interp(target_positions, source_positions, source[:, channel])
+        for channel in range(3)
+    ]
+    return tuple(
+        "#{:02x}{:02x}{:02x}".format(
+            *(int(round(channels[channel][step])) for channel in range(3))
+        )
+        for step in range(steps)
+    )
+
+
+HAZARD_COLORMAPS = {
+    "turbo": _palette_steps(
+        (
+            "#30123b", "#4662d7", "#28bbec", "#1ae4b6", "#a4fc3c",
+            "#f9e721", "#f4840b", "#c92503", "#7a0403",
+        )
+    ),
+    "reds": _palette_steps(
+        (
+            "#fff5f0", "#fee0d2", "#fcbba1", "#fc9272", "#fb6a4a",
+            "#ef3b2c", "#cb181d", "#a50f15", "#67000d",
+        )
+    ),
+}
+HAZARD_COLORMAP_LABELS = {"turbo": "Turbo", "reds": "Reds"}
+DEFAULT_HAZARD_COLORMAP = "turbo"
+# Backwards-compatible default palette for existing callers.
+HAZARD_COLORS = HAZARD_COLORMAPS[DEFAULT_HAZARD_COLORMAP]
 PREDICTION_DISTRICTS = ("Mpika", "Lavushimanda")
 PREDICTION_PROVINCE = "Muchinga"
 
@@ -48,28 +87,47 @@ class LandscapeError(RuntimeError):
     """An upstream landscape layer could not be read."""
 
 
-def hazard_style() -> dict:
-    return {"year": 2025, "min": 0, "max": 1, "colors": HAZARD_COLORS,
+def _hazard_colors(colormap: str) -> tuple[str, ...]:
+    try:
+        return HAZARD_COLORMAPS[colormap]
+    except KeyError as exc:
+        choices = ", ".join(HAZARD_COLORMAPS)
+        raise ValueError(f"hazard colormap must be one of: {choices}") from exc
+
+
+def hazard_style(colormap: str = DEFAULT_HAZARD_COLORMAP) -> dict:
+    colors = _hazard_colors(colormap)
+    return {"year": 2025, "min": 0, "max": 1, "colors": list(colors),
+            "steps": len(colors), "colormap": colormap,
+            "colormap_label": HAZARD_COLORMAP_LABELS[colormap],
             "label": "Hazard index", "source": HAZARD_URL}
 
 
-def colorize_hazard(values, mask) -> bytes:
-    """Use the same continuous 0–1 scale everywhere; zero is valid data."""
-    colors = np.array([[int(c[i:i+2], 16) for i in (1, 3, 5)] for c in HAZARD_COLORS])
+def colorize_hazard(values, mask, colormap: str = DEFAULT_HAZARD_COLORMAP) -> bytes:
+    """Render valid 0–1 hazard values in 20 discrete colour classes."""
+    palette = _hazard_colors(colormap)
+    colors = np.array([[int(c[i:i+2], 16) for i in (1, 3, 5)] for c in palette])
     valid = (mask > 0) & np.isfinite(values) & (values >= 0) & (values <= 1)
     safe = np.nan_to_num(values, nan=0, posinf=1, neginf=0).clip(0, 1)
     rgba = np.zeros((*values.shape, 4), dtype=np.uint8)
-    for channel in range(3):
-        rgba[..., channel] = np.interp(safe, np.linspace(0, 1, len(colors)), colors[:, channel])
+    classes = np.minimum((safe * len(colors)).astype(int), len(colors) - 1)
+    rgba[..., :3] = colors[classes]
     rgba[..., 3] = np.where(valid, 255, 0)
     output = BytesIO()
     Image.fromarray(rgba).save(output, format="PNG")
     return output.getvalue()
 
 
-def get_hazard_tile(x: int, y: int, z: int, cache_dir=".cache/hazard") -> bytes:
+def get_hazard_tile(
+    x: int,
+    y: int,
+    z: int,
+    cache_dir=".cache/hazard",
+    colormap: str = DEFAULT_HAZARD_COLORMAP,
+) -> bytes:
     tile_bbox(x, y, z)
-    key = sha256(f"{HAZARD_URL}/{z}/{x}/{y}/{HAZARD_COLORS}/v1".encode()).hexdigest()
+    colors = _hazard_colors(colormap)
+    key = sha256(f"{HAZARD_URL}/{z}/{x}/{y}/{colormap}/{colors}/v2".encode()).hexdigest()
     path = Path(cache_dir) / f"{key}.png"
     if path.exists():
         return path.read_bytes()
@@ -79,9 +137,13 @@ def get_hazard_tile(x: int, y: int, z: int, cache_dir=".cache/hazard") -> bytes:
             with Reader(HAZARD_URL) as cog:
                 try:
                     tile = cog.tile(x, y, z, tilesize=256)
-                    content = colorize_hazard(tile.data[0], tile.mask)
+                    content = colorize_hazard(tile.data[0], tile.mask, colormap)
                 except TileOutsideBounds:
-                    content = colorize_hazard(np.zeros((256, 256)), np.zeros((256, 256)))
+                    content = colorize_hazard(
+                        np.zeros((256, 256)),
+                        np.zeros((256, 256)),
+                        colormap,
+                    )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
         return content

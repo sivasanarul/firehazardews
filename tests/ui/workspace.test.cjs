@@ -304,7 +304,8 @@ function setup(
   if (noLeaflet) delete window.L;
   window.fetch = async (url) => {
     calls.push(String(url));
-    const pathname = new URL(url, "http://localhost").pathname;
+    const requestUrl = new URL(url, "http://localhost");
+    const pathname = requestUrl.pathname;
     const response =
       responses[pathname] ??
       (pathname === "/api/districts"
@@ -343,7 +344,21 @@ function setup(
                 ],
               }
           : pathname === "/api/hazard/style"
-            ? { year: 2025, min: 0, max: 1, colors: ["#ffffcc", "#800026"] }
+            ? {
+                year: 2025,
+                min: 0,
+                max: 1,
+                colormap: requestUrl.searchParams.get("colormap") || "turbo",
+                colormap_label:
+                  requestUrl.searchParams.get("colormap") === "reds"
+                    ? "Reds"
+                    : "Turbo",
+                steps: 20,
+                colors: Array.from(
+                  { length: 20 },
+                  (_, index) => `#${String(index).padStart(6, "0")}`,
+                ),
+              }
             : pathname === "/api/burn/style"
               ? {
                   year: 2025,
@@ -968,6 +983,11 @@ test("prevention compares hazard and land cover side by side", async (t) => {
   );
   assert.equal($("map-view").disabled, false);
   assert.equal(maps.length, 3);
+  assert.ok(
+    [...$("comparison-grid").querySelectorAll(".comparison-legend")].every(
+      (legend) => legend.open,
+    ),
+  );
   const hazard = layers
     .filter((layer) => layer.url?.includes("/api/hazard/tiles"))
     .at(-1);
@@ -976,6 +996,39 @@ test("prevention compares hazard and land cover side by side", async (t) => {
     .at(-1);
   assert.equal(hazard.target, maps[1]);
   assert.equal(land.target, maps[2]);
+});
+
+test("prevention switches the hazard map between 20-step Turbo and Reds palettes", async (t) => {
+  const { $, change, submit, settle, calls, layers } = setup(
+    t,
+    {},
+    { scenario: "prevention" },
+  );
+
+  assert.deepEqual(
+    [...$("hazard-colormap").options].map((option) => [
+      option.value,
+      option.textContent,
+    ]),
+    [
+      ["turbo", "Turbo · 20 steps"],
+      ["reds", "Reds · 20 steps"],
+    ],
+  );
+  await settle();
+  assert.ok(calls.includes("/api/hazard/style?colormap=turbo"));
+  assert.match($("legend-content").textContent, /Turbo · 20 steps/);
+
+  change("hazard-colormap", "reds");
+  await submit();
+
+  assert.ok(calls.includes("/api/hazard/style?colormap=reds"));
+  assert.match($("legend-content").textContent, /Reds · 20 steps/);
+  assert.ok(
+    layers.some((layer) =>
+      layer.url?.includes("/api/hazard/tiles/{z}/{x}/{y}.png?colormap=reds"),
+    ),
+  );
 });
 
 test("going back retains the chosen area, dates, and layers", (t) => {
