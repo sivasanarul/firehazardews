@@ -47,8 +47,9 @@ basemaps display while datasets download, each layer renders directly onto its
 own panel as it arrives (tiles are requested once, never loaded hidden and
 moved), and reloading an unchanged selection reuses the existing panels.
 **Map layout → Single map** restores the overlay view without
-refetching data and retains the current view and filtered results. Precipitation,
-hazard and recovery layers use the single map, with a note explaining why. The
+refetching data and retains the current view and filtered results. Precipitation
+and recovery layers use the single map, with a note explaining why. Scenario 1
+compares the hazard map and land cover side by side when both are selected. The
 normalized FWI layer gets its own comparison panel and reports its selected
 dekad date and raster coverage.
 Fire activity and burned area can
@@ -93,9 +94,12 @@ available under the area settings. Recent-date shortcuts use the browser's
 local calendar. Prediction defaults to September 1–30, 2026; its dates remain
 editable.
 
-The first visit opens a guided setup: **Area → Dates → Layers**, with one step
+The first visit normally opens a guided setup: **Area → Dates → Layers**, with one step
 visible at a time. Continue validates the current step; Back and completed step
-links retain the chosen settings. The default fire layer can be loaded with
+links retain the chosen settings. Scenario 1 (Prevention & preparedness) instead
+opens the complete editable settings and automatically renders its preselected
+2025 hazard index and district boundaries; subsequent changes are applied with
+**Update map**. The default fire layer in the guided scenarios can be loaded with
 **Explore map**; environmental layers sit under an optional section. Pressing
 Enter on an early step advances the guide without downloading observations.
 On mobile, the collapsed **Map workspace** menu opens the guide and resumes the current step.

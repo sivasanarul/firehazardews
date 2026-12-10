@@ -89,9 +89,9 @@ test("hazard keeps its annual reference and opacity when observation dates chang
   change("start", "2026-01-01");
   change("end", "2026-02-01");
   await submit();
-  const hazard = layers.find((layer) =>
-    layer.url?.includes("/api/hazard/tiles"),
-  );
+  const hazard = layers
+    .filter((layer) => layer.url?.includes("/api/hazard/tiles"))
+    .at(-1);
   assert.ok(hazard);
   assert.equal(hazard.url.includes("?"), false);
   assert.match($("legend-content").textContent, /Hazard index · 2025/);
@@ -379,16 +379,23 @@ function setup(
     else $(id).value = value;
     $(id).dispatchEvent(new window.Event("change", { bubbles: true }));
   };
+  const settle = async () => {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await flush();
+      if ($("load").getAttribute("aria-busy") !== "true") return;
+    }
+    throw new Error("Map loading did not settle");
+  };
   const submit = async () => {
+    await settle();
     if (!$("activity-panel").hidden) $("edit-settings").click();
     for (let i = 0; i < 2 && $("layers-step").hidden; i++)
       $("next-step").click();
     if ($("layers-step").hidden) return;
     $("load").click();
-    await flush();
-    await flush();
+    await settle();
   };
-  return { window, $, calls, layers, mapCalls, map, maps, change, submit };
+  return { window, $, calls, layers, mapCalls, map, maps, change, submit, settle };
 }
 
 for (const scenario of ["prevention", "response", "restoration"]) {
@@ -903,6 +910,74 @@ test("guided setup reveals one decision at a time without loading data", async (
   assert.deepEqual(calls, ["/api/land-cover/style"]);
 });
 
+test("prevention opens its editable preset and renders the map automatically", async (t) => {
+  const { window, $, calls, change, submit, settle } = setup(
+    t,
+    { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
+    { scenario: "prevention" },
+  );
+
+  assert.equal($("setup-intro").hidden, true);
+  assert.equal($("setup-steps").hidden, true);
+  assert.equal($("full-settings-heading").hidden, false);
+  assert.equal($("area-step").hidden, false);
+  assert.equal($("dates-step").hidden, true);
+  assert.equal($("layers-step").hidden, false);
+  assert.equal($("show-hazard").checked, true);
+  assert.equal($("show-districts").checked, true);
+  assert.equal(
+    window.document.querySelector(".context-settings").open,
+    true,
+  );
+  assert.equal(
+    window.document.querySelector(".scenario-roadmap").open,
+    true,
+  );
+  assert.equal($("map-legend").open, true);
+
+  await settle();
+  assert.ok(calls.includes("/api/hazard/style"));
+  assert.ok(calls.includes("/api/districts"));
+  assert.equal($("load-label").textContent, "Update map");
+
+  change("show-land-cover", true);
+  await submit();
+  assert.ok(
+    calls.some((url) => url.startsWith("/api/land-cover/selection?")),
+  );
+});
+
+test("prevention compares hazard and land cover side by side", async (t) => {
+  const { $, change, submit, settle, maps, layers } = setup(
+    t,
+    { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
+    { scenario: "prevention" },
+  );
+
+  await settle();
+  change("show-land-cover", true);
+  await submit();
+
+  assert.equal($("comparison-grid").hidden, false);
+  assert.ok($("comparison-grid").classList.contains("count-2"));
+  assert.deepEqual(
+    [...$("comparison-grid").querySelectorAll("h3")].map(
+      (title) => title.textContent,
+    ),
+    ["Hazard map", "Land cover"],
+  );
+  assert.equal($("map-view").disabled, false);
+  assert.equal(maps.length, 3);
+  const hazard = layers
+    .filter((layer) => layer.url?.includes("/api/hazard/tiles"))
+    .at(-1);
+  const land = layers
+    .filter((layer) => layer.url?.includes("/api/land-cover/tiles"))
+    .at(-1);
+  assert.equal(hazard.target, maps[1]);
+  assert.equal(land.target, maps[2]);
+});
+
 test("going back retains the chosen area, dates, and layers", (t) => {
   const { $, change } = setup(t);
   $("use-map").click();
@@ -1056,7 +1131,7 @@ for (const scenario of ["prevention", "restoration"]) {
     assert.equal($("export").hidden, true);
   });
   test(`${scenario} loads relevant context without requesting fire detections or future modules`, async (t) => {
-    const { window, $, calls, submit, layers } = setup(
+    const { window, $, calls, submit, layers, settle } = setup(
       t,
       { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
       { scenario },
@@ -1084,10 +1159,11 @@ for (const scenario of ["prevention", "restoration"]) {
       $("selected-count").textContent,
       scenario === "restoration" ? "3 selected" : "2 selected",
     );
-    // The environmental-context panel opens only when a layer inside it is on.
+    // Scenario 1 expands all panels; restoration expands context because its
+    // preselected burned-area layer lives inside it.
     assert.equal(
       window.document.querySelector(".context-settings").open,
-      scenario !== "prevention",
+      true,
     );
     assert.match(
       window.document.querySelector(".scenario-roadmap").textContent,
@@ -1100,8 +1176,13 @@ for (const scenario of ["prevention", "restoration"]) {
       `/map?scenario=${scenario}`,
     );
     window.document.querySelector(".scenario-roadmap").open = true;
-    await flush();
-    assert.deepEqual(calls, ["/api/land-cover/style"]);
+    await settle();
+    if (scenario === "prevention") {
+      assert.ok(calls.includes("/api/hazard/style"));
+      assert.ok(calls.includes("/api/districts"));
+    } else {
+      assert.deepEqual(calls, ["/api/land-cover/style"]);
+    }
     await submit();
     assert.equal($("fire-display").disabled, true);
     assert.ok(calls.includes("/api/districts"));
@@ -1561,17 +1642,18 @@ test("selecting a district offers the district list, zooms to it, and highlights
   assert.equal($("bbox").value, "31.9000,-14.6000,33.3000,-13.9000");
   assert.equal(mapCalls.at(-1)[0], "fitBounds");
   // The district boundary is highlighted as its own overlay.
-  assert.ok(layers.some((layer) => layer.kind === "geojson" && !layer.removed));
+  const highlight = layers.find(
+    (layer) =>
+      layer.kind === "geojson" && layer.options.style?.weight >= 2.5,
+  );
+  assert.ok(highlight && !highlight.removed);
   assert.ok(calls.includes("/api/districts"));
   // Switching back to Zambia clears the highlight and restores the default extent.
   change("region", "zambia");
   for (let i = 0; i < 4; i++) await flush();
   assert.equal($("district-field").hidden, true);
   assert.equal($("bbox").value, "21.9,-18.1,33.8,-8.2");
-  assert.equal(
-    layers.some((layer) => layer.kind === "geojson" && !layer.removed),
-    false,
-  );
+  assert.equal(highlight.removed, true);
 });
 
 test("prevention removes the custom-area controls and keeps a light district highlight", async (t) => {
@@ -1615,34 +1697,33 @@ test("prevention removes the custom-area controls and keeps a light district hig
   change("region", "district");
   for (let i = 0; i < 8; i++) await flush();
   const highlight = layers.find(
-    (layer) => layer.kind === "geojson" && !layer.removed,
+    (layer) =>
+      layer.kind === "geojson" &&
+      !layer.removed &&
+      layer.options.style?.weight >= 2.5,
   );
   assert.ok(highlight);
   assert.ok(highlight.options.style.weight >= 2.5);
   assert.ok(highlight.options.style.fillOpacity <= 0.06);
 });
 
-test("prevention skips the Dates step and still loads the hazard and district layers", async (t) => {
-  const { window, $, calls, submit, layers } = setup(
+test("prevention skips the guide and automatically loads the hazard and district layers", async (t) => {
+  const { $, calls, settle, layers } = setup(
     t,
     {},
     { scenario: "prevention" },
   );
-  // The Dates step, its nav button, and the header period are removed.
+  // The guided controls and Dates section are removed from the initial flow.
   assert.equal($("dates-step-link").hidden, true);
   assert.equal($("dates-step-link").disabled, true);
-  assert.equal($("layers-step-link").querySelector("span").textContent, "2");
-  assert.equal($("step-caption").textContent, "STEP 1 OF 2");
-  assert.equal($("next-step-label").textContent, "Continue to layers");
-  // Advancing from Area goes straight to Layers.
-  $("next-step").click();
-  assert.equal($("area-step").hidden, true);
+  assert.equal($("setup-intro").hidden, true);
+  assert.equal($("setup-steps").hidden, true);
+  assert.equal($("area-step").hidden, false);
   assert.equal($("dates-step").hidden, true);
   assert.equal($("layers-step").hidden, false);
-  assert.equal($("step-caption").textContent, "STEP 2 OF 2");
-  assert.equal($("setup-summary").textContent, "Zambia");
-  assert.equal($("previous-step").textContent, "Back to area");
-  await submit();
+  assert.equal($("next-step").hidden, true);
+  await settle();
+  assert.equal($("load-label").textContent, "Update map");
   assert.deepEqual(
     calls.filter((url) => !url.endsWith("/style")),
     ["/api/districts"],

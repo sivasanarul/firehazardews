@@ -5,9 +5,12 @@ from __future__ import annotations
 from calendar import isleap
 from datetime import date
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 
 import rasterio
+from PIL import Image
+from rio_tiler.errors import TileOutsideBounds
 from rio_tiler.io import Reader
 
 try:
@@ -33,6 +36,12 @@ LAND_COVER_BASE_URL = (
 
 class LandCoverError(RuntimeError):
     """Raised when a land-cover COG tile cannot be produced."""
+
+
+def _transparent_tile() -> bytes:
+    output = BytesIO()
+    Image.new("RGBA", (256, 256), (0, 0, 0, 0)).save(output, format="PNG")
+    return output.getvalue()
 
 
 def closest_landcover_year(start: date, end: date) -> int:
@@ -77,8 +86,11 @@ def get_landcover_tile(
             GDAL_HTTP_MULTIPLEX="YES",
         ):
             with Reader(url, options={"nodata": 0}) as cog:
-                image = cog.tile(x, y, z, tilesize=256)
-                content = image.render(colormap=style.colormap)
+                try:
+                    image = cog.tile(x, y, z, tilesize=256)
+                    content = image.render(colormap=style.colormap)
+                except TileOutsideBounds:
+                    content = _transparent_tile()
     except Exception as exc:
         raise LandCoverError(f"Could not render land-cover {year}: {exc}") from exc
 

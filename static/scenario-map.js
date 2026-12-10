@@ -93,6 +93,11 @@
     if (useMap) useMap.hidden = true;
     const coordinates = document.querySelector("#area-step .coordinates");
     if (coordinates) coordinates.hidden = true;
+    // Scenario 1 opens directly as an editable preset, so keep every relevant
+    // collapsible panel expanded rather than making users reveal each one.
+    if (contextSettings) contextSettings.open = true;
+    roadmap.open = true;
+    document.getElementById("map-legend").open = true;
   }
   if (scenario.fixedArea) {
     const region = document.getElementById("region");

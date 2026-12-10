@@ -1,0 +1,21 @@
+[Unit]
+Description=SLIM FireHazardEWS portal
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/eouser/userdoc/src/firehazardews
+Environment=PYTHONUNBUFFERED=1
+Environment=HTTP_PROXY=
+Environment=HTTPS_PROXY=
+Environment=ALL_PROXY=
+Environment=http_proxy=
+Environment=https_proxy=
+Environment=all_proxy=
+ExecStart=/home/eouser/miniconda3/envs/slimfire/bin/python -m uvicorn fire_api:app --host 0.0.0.0 --port 8005
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -29,6 +29,7 @@ window.SLIM_SCENARIOS = [
       ],
     ],
     defaults: ["show-hazard", "show-districts"],
+    autoLoad: true,
     note: "Explore the 2025 hazard index by district and add land cover for context. Risk assessment is planned.",
   },
   {

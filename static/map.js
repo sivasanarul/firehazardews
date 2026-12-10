@@ -360,7 +360,11 @@
       .setAttribute("href", open ? "#i-close" : "#i-menu");
     $("sidebar").inert = !open;
     if (open && focus) {
-      if ($("workspace-tabs").hidden) $("step-title").focus();
+      if ($("workspace-tabs").hidden)
+        (fullControls
+          ? $("full-settings-heading").querySelector("h2")
+          : $("step-title")
+        ).focus();
       else $(currentPanel + "-tab").focus();
     } else if (returnFocus) $("menu-toggle").focus();
   }
@@ -459,8 +463,9 @@
         "error",
       );
   });
-  const comparisonOrder = ["fire", "fwi", "burn", "land", "fuel"];
+  const comparisonOrder = ["hazard", "fire", "fwi", "burn", "land", "fuel"];
   const comparisonTitles = {
+    hazard: "Hazard map",
     fire: "FIRMS fire activity",
     fwi: "Fire Weather Index",
     burn: "Burned area",
@@ -469,6 +474,7 @@
     "burn-land": "Land cover",
   };
   const comparisonOpacityInputs = {
+    hazard: "hazard-opacity",
     fwi: "fwi-opacity",
     burn: "burn-opacity",
     land: "land-cover-opacity",
@@ -563,7 +569,7 @@
   }
   function renderComparisonMaps(bounds = null) {
     let keys = comparisonOrder.filter((key) => layerStates.has(key));
-    const incompatible = ["hazard", "recovery"]
+    const incompatible = ["recovery"]
       .some((key) => layerStates.has(key));
     
     // Group "burn" and "land" together: if both are selected, they share one map
@@ -601,7 +607,7 @@
     setText(
       "map-view-note",
       incompatible
-        ? "Hazard and recovery layers use the single map."
+        ? "Recovery layers use the single map."
         : tooMany
           ? "Comparison shows up to four layers. Deselect one to compare maps."
           : "Pan or zoom any panel to move all maps. On mobile, swipe the space between maps.",
@@ -2608,7 +2614,7 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (busy) return;
-    if (setupStep < 2) {
+    if (!fullControls && setupStep < 2) {
       advanceStep();
       return;
     }
@@ -3044,4 +3050,8 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+  if (scenario?.autoLoad) {
+    enableFullControls();
+    $("load").click();
+  }
 })();
