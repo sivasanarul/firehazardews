@@ -140,7 +140,7 @@
     document.getElementById("dates-step").append(referenceNote);
   }
   if (scenario.id === "response") {
-    // Detection offers operational shortcuts, calendar months and a custom range.
+    // Detection offers operational shortcuts, adjacent months and a custom range.
     const periodOptions = document.getElementById("detection-period-options");
     if (periodOptions) periodOptions.hidden = false;
     const dateFields = document.querySelector("#dates-step .date-fields");
@@ -157,9 +157,6 @@
       burnPeriod.closest("label")?.remove();
       burnPeriod.remove();
     }
-  } else {
-    const monthField = document.getElementById("month-field");
-    if (monthField) monthField.hidden = true;
   }
   if (scenario.id === "restoration") {
     // Restoration uses one shared monthly timeline for both 36LUM products.

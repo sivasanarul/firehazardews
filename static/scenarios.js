@@ -51,6 +51,7 @@ window.SLIM_SCENARIOS = [
       ["Ground sensors", "Complement satellite observations", "Concept"],
     ],
     defaults: ["show-districts"],
+    autoLoad: true,
     note: "Detect fires using a recent, monthly, or custom period, with district boundaries and optional land-cover context. Ground sensors are a future feature.",
   },
   {

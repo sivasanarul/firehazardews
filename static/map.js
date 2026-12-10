@@ -1094,28 +1094,6 @@
   // Detection period choices all write the equivalent start/end dates so every
   // downstream layer continues to use one consistent query contract.
   const monthMode = scenario?.id === "response";
-  const MONTH_NAMES = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
-  const yearMonths = (year) => {
-    const now = new Date();
-    const last = now.getFullYear() === year ? now.getMonth() + 1 : 12;
-    return Array.from(
-      { length: last },
-      (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`,
-    );
-  };
   const monthBounds = (period) => {
     const [year, month] = period.split("-").map(Number);
     const lastDay = new Date(year, month, 0).getDate();
@@ -1164,7 +1142,6 @@
       button.classList.toggle("active", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
-    if ($("month-field")) $("month-field").hidden = active !== "month";
     if ($("custom-period-fields"))
       $("custom-period-fields").hidden = active !== "custom";
     updatePeriodNote();
@@ -1192,23 +1169,7 @@
     updatePeriodUi(period);
     refreshHeaderContext();
   }
-  function populateMonthSelect() {
-    const select = $("month-select");
-    if (!select) return;
-    const months = yearMonths(2026);
-    select.replaceChildren();
-    for (const period of months) {
-      const option = document.createElement("option");
-      option.value = period;
-      const [year, month] = period.split("-").map(Number);
-      option.textContent = `${MONTH_NAMES[month - 1]} ${year}`;
-      select.append(option);
-    }
-    select.value = months[months.length - 1] || "";
-    if (select.value) applyMonth(select.value);
-  }
   if (monthMode) {
-    populateMonthSelect();
     for (const id of ["start", "end"]) $(id).max = todayValue();
     for (const button of document.querySelectorAll("[data-period]"))
       button.addEventListener("click", () => {
@@ -1221,14 +1182,9 @@
       button.addEventListener("click", () => {
         const mode = button.dataset.periodMode;
         updatePeriodUi(mode);
-        if (mode === "month") applyMonth($("month-select").value);
         dirty();
       });
-    $("month-select").addEventListener("change", () => {
-      applyMonth($("month-select").value);
-      dirty();
-    });
-    applyRollingPeriod(7, "7");
+    applyNamedPeriod("previous-month");
   } else if (supportsPropagation) {
     $("start").value = "2026-09-01";
     $("end").value = "2026-09-30";
@@ -2990,7 +2946,7 @@
       }
       $("load").setAttribute("aria-busy", "false");
       showStep(setupStep);
-      if (loaded || fwiResult) setPanel("activity");
+      if ((loaded || fwiResult) && !scenario?.autoLoad) setPanel("activity");
       else setPanel("explore");
       const errors = [...layerStates.values()].some((item) => item.error);
       setText(

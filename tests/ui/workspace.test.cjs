@@ -31,16 +31,17 @@ const yearMonths = (year) => {
     (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`,
   );
 };
-const lastMonth2026 = () => {
-  const months = yearMonths(2026);
-  return months[months.length - 1];
-};
 const monthEnd = (period) => {
   const [year, month] = period.split("-").map(Number);
   const day = String(new Date(year, month, 0).getDate()).padStart(2, "0");
   return `${period}-${day}`;
 };
-const utcToday = () => new Date().toISOString().slice(0, 10);
+const previousMonthPeriod = () => {
+  const date = new Date();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - 1);
+  return date.toISOString().slice(0, 7);
+};
 const rollingStart = (days) => {
   const date = new Date();
   date.setUTCDate(date.getUTCDate() - days + 1);
@@ -121,7 +122,12 @@ test("district source failure leaves hazard usable and reports the missing refer
 function setup(
   t,
   responses = {},
-  { mobile = false, noLeaflet = false, scenario = "" } = {},
+  {
+    mobile = false,
+    noLeaflet = false,
+    scenario = "",
+    autoLoad = scenario === "prevention",
+  } = {},
 ) {
   const dom = new JSDOM(html, {
     url: "http://localhost/map" + (scenario ? "?scenario=" + scenario : ""),
@@ -383,6 +389,13 @@ function setup(
     };
   };
   window.eval(fs.readFileSync(path.join(root, "static/scenarios.js"), "utf8"));
+  if (!autoLoad) {
+    const activeScenario =
+      window.SLIM_SCENARIOS.find(
+        (item) => item.id === (scenario || "response"),
+      ) ?? window.SLIM_SCENARIOS.find((item) => item.id === "response");
+    if (activeScenario) activeScenario.autoLoad = false;
+  }
   window.eval(
     fs.readFileSync(path.join(root, "static/scenario-map.js"), "utf8"),
   );
@@ -962,6 +975,39 @@ test("prevention opens its editable preset and renders the map automatically", a
   );
 });
 
+test("detection opens its editable preset and renders the previous-month map automatically", async (t) => {
+  const { window, $, calls, change, submit, settle } = setup(
+    t,
+    { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
+    { scenario: "response", autoLoad: true },
+  );
+
+  assert.equal($("setup-intro").hidden, true);
+  assert.equal($("setup-steps").hidden, true);
+  assert.equal($("full-settings-heading").hidden, false);
+  assert.equal($("area-step").hidden, false);
+  assert.equal($("dates-step").hidden, false);
+  assert.equal($("layers-step").hidden, false);
+  assert.equal($("show-fire").checked, true);
+  assert.equal($("show-districts").checked, true);
+
+  await settle();
+  assert.ok(calls.some((url) => url.startsWith("/api/fires?")));
+  assert.ok(calls.includes("/api/districts"));
+  assert.equal($("load-label").textContent, "Update map");
+  assert.equal($("explore-panel").hidden, false);
+  assert.equal($("activity-panel").hidden, true);
+  assert.equal($("start").value, `${previousMonthPeriod()}-01`);
+  assert.equal($("end").value, monthEnd(previousMonthPeriod()));
+
+  change("show-land-cover", true);
+  await submit();
+  assert.ok(
+    calls.some((url) => url.startsWith("/api/land-cover/selection?")),
+  );
+  assert.equal(window.document.body.dataset.scenario, "response");
+});
+
 test("prevention compares hazard and land cover side by side", async (t) => {
   const { $, change, submit, settle, maps, layers } = setup(
     t,
@@ -1462,7 +1508,7 @@ test("scenario 4 fixes 36LUM and synchronizes monthly burn and recovery", async 
   assert.match($("status").textContent, /Recovery status 2026-01 loaded/);
 });
 
-test("Detection offers quick, monthly, and custom periods", async (t) => {
+test("Detection offers only the requested quick and custom periods", async (t) => {
   const { $, submit, calls, window } = setup(
     t,
     {},
@@ -1470,14 +1516,27 @@ test("Detection offers quick, monthly, and custom periods", async (t) => {
   );
   assert.equal($("detection-period-options").hidden, false);
   assert.deepEqual(
-    [...window.document.querySelectorAll("[data-period]")].map((button) => button.textContent),
-    ["Last 24h", "Last 48h", "Last 7 days", "Last 10 days", "Last 30 days", "This month", "Previous month"],
+    [...window.document.querySelectorAll("[data-period]")].map(
+      (button) => button.textContent,
+    ),
+    ["Last 24h", "Last 10 days", "This month", "Previous month"],
   );
-  assert.equal(window.document.querySelector('[data-period="7"]').classList.contains("active"), true);
-  assert.equal($("start").value, rollingStart(7));
-  assert.equal($("end").value, utcToday());
+  assert.deepEqual(
+    [...window.document.querySelectorAll("[data-period-mode]")].map(
+      (button) => button.textContent,
+    ),
+    ["Custom range"],
+  );
+  assert.equal(
+    window.document
+      .querySelector('[data-period="previous-month"]')
+      .classList.contains("active"),
+    true,
+  );
+  assert.equal($("start").value, `${previousMonthPeriod()}-01`);
+  assert.equal($("end").value, monthEnd(previousMonthPeriod()));
   assert.match($("period-note").textContent, /UTC calendar dates/);
-  assert.equal($("month-field").hidden, true);
+  assert.equal($("month-field"), null);
   assert.equal($("dates-step").querySelector(".date-fields").hidden, true);
   assert.equal($("show-burn").checked, false);
   assert.equal($("show-districts").checked, true);
@@ -1489,18 +1548,12 @@ test("Detection offers quick, monthly, and custom periods", async (t) => {
   // closed until it is selected.
   const context = window.document.querySelector(".context-settings");
   assert.equal(context.open, false);
-  // Selecting a month reveals the picker and drives the fire query.
-  window.document.querySelector('[data-period-mode="month"]').click();
-  assert.equal($("month-field").hidden, false);
-  const months = [...$("month-select").options].map((option) => option.value);
-  assert.ok(months.length >= 1 && months.length <= 12);
-  assert.ok(months.every((value) => value.startsWith("2026-")));
-  assert.equal($("start").value, `${lastMonth2026()}-01`);
   await submit();
-  assert.ok(calls.some((url) => url.includes(`start=${lastMonth2026()}-01`)));
+  assert.ok(
+    calls.some((url) => url.includes(`start=${previousMonthPeriod()}-01`)),
+  );
   assert.equal(calls.some((url) => url.startsWith("/api/burn/")), false);
   window.document.querySelector('[data-period-mode="custom"]').click();
-  assert.equal($("month-field").hidden, true);
   assert.equal($("custom-period-fields").hidden, false);
 });
 

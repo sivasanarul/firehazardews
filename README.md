@@ -96,9 +96,10 @@ editable.
 
 The first visit normally opens a guided setup: **Area → Dates → Layers**, with one step
 visible at a time. Continue validates the current step; Back and completed step
-links retain the chosen settings. Scenario 1 (Prevention & preparedness) instead
-opens the complete editable settings and automatically renders its preselected
-2025 hazard index and district boundaries; subsequent changes are applied with
+links retain the chosen settings. Scenarios 1 and 2 instead open the complete
+editable settings and automatically render their presets. Scenario 1 loads the
+2025 hazard index and district boundaries; Scenario 2 loads the previous calendar
+month's fire activity and district boundaries. Subsequent changes are applied with
 **Update map**. The default fire layer in the guided scenarios can be loaded with
 **Explore map**; environmental layers sit under an optional section. Pressing
 Enter on an early step advances the guide without downloading observations.
