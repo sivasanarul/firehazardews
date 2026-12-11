@@ -46,6 +46,14 @@ PRODUCTS = {
     },
 }
 TILE_CACHE_VERSION = "v1"
+# Exact WGS84 bounds reported by the paired 36LUM COG grid. The products are
+# stored in EPSG:3857; these coordinates are the transformed raster edges.
+RESTORATION_BBOX = (
+    31.1572265625,
+    -12.768946439456,
+    32.18994140625,
+    -11.738302371437,
+)
 
 
 @dataclass(frozen=True)

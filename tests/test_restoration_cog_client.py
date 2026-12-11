@@ -70,6 +70,7 @@ class RestorationCogClientTests(TestCase):
             result = fire_api.restoration_timeline()
         self.assertEqual(result["selected_period"], "2026-01")
         self.assertEqual(result["coverage"], "MGRS tile 36LUM")
+        self.assertEqual(result["bbox"], list(restoration.RESTORATION_BBOX))
         self.assertTrue(result["timeline"][0]["burn_url"].endswith("revision=b1"))
         self.assertTrue(
             result["timeline"][0]["recovery_url"].endswith("revision=r1")

@@ -86,6 +86,7 @@ window.SLIM_SCENARIOS = [
       description: "Mpika and Lavushimanda districts in Muchinga Province",
       note: "Fixed for Prediction: Mpika and Lavushimanda districts in Muchinga Province.",
     },
+    autoLoad: true,
     note: "Select a FIRMS detection to forecast a weather-driven spread envelope for the next 3–7 days. Add normalized dekadal FWI, vegetation fuel, land cover, and precipitation for context. Risk prediction remains planned.",
   },
   {
@@ -114,10 +115,12 @@ window.SLIM_SCENARIOS = [
     defaults: ["show-recovery", "show-burn", "show-districts"],
     fixedArea: {
       label: "36LUM",
-      bbox: "31.158465,-12.662595,32.082227,-11.753961",
+      // Exact WGS84 footprint of the monthly burn and recovery COG grid.
+      bbox: "31.1572265625,-12.768946439456,32.18994140625,-11.738302371437",
       description: "MGRS tile 36LUM",
       note: "Fixed for Restoration: MGRS tile 36LUM.",
     },
+    autoLoad: true,
     note: "Review monthly recovery status and burned area across MGRS tile 36LUM. Pseudo emission is a future concept.",
   },
 ];

@@ -278,7 +278,8 @@ function setup(
     tileLayer: (url, options) => Object.assign(layer("tile", options), { url }),
     imageOverlay: (url, bounds, options) =>
       Object.assign(layer("image", options), { url, bounds }),
-    rectangle: () => layer("rectangle"),
+    rectangle: (bounds, options) =>
+      Object.assign(layer("rectangle", options), { bounds }),
     circleMarker: (latlng, options) =>
       Object.assign(layer("marker", options), { latlng }),
     heatLayer: (points, options) =>
@@ -329,6 +330,12 @@ function setup(
             ? {
                 status: "available",
                 coverage: "MGRS tile 36LUM",
+                bbox: [
+                  31.1572265625,
+                  -12.768946439456,
+                  32.18994140625,
+                  -11.738302371437,
+                ],
                 selected_period: "2026-02",
                 burn_color: "#c2410c",
                 recovery_color: "#2f8f5b",
@@ -1008,6 +1015,81 @@ test("detection opens its editable preset and renders the previous-month map aut
   assert.equal(window.document.body.dataset.scenario, "response");
 });
 
+test("prediction opens its editable preset and renders the fixed-area map automatically", async (t) => {
+  const { window, $, calls, change, submit, settle } = setup(
+    t,
+    { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
+    { scenario: "prediction", autoLoad: true },
+  );
+
+  assert.equal($("setup-intro").hidden, true);
+  assert.equal($("setup-steps").hidden, true);
+  assert.equal($("full-settings-heading").hidden, false);
+  assert.equal($("area-step").hidden, false);
+  assert.equal($("dates-step").hidden, false);
+  assert.equal($("layers-step").hidden, false);
+  assert.equal($("show-fire").checked, true);
+  assert.equal($("show-districts").checked, true);
+  assert.equal($("region").value, "fixed");
+
+  await settle();
+  assert.ok(calls.some((url) => url.startsWith("/api/fires?")));
+  assert.ok(calls.includes("/api/districts"));
+  assert.equal($("load-label").textContent, "Update map");
+  assert.equal($("explore-panel").hidden, false);
+  assert.equal($("activity-panel").hidden, true);
+
+  change("show-land-cover", true);
+  await submit();
+  assert.ok(
+    calls.some((url) => url.startsWith("/api/land-cover/selection?")),
+  );
+  assert.equal(window.document.body.dataset.scenario, "prediction");
+});
+
+test("restoration opens its editable preset and renders the 36LUM map automatically", async (t) => {
+  const { window, $, calls, change, submit, settle, layers } = setup(
+    t,
+    { "/api/land-cover/selection": { year: 2025, resolution_m: 30 } },
+    { scenario: "restoration", autoLoad: true },
+  );
+
+  assert.equal($("setup-intro").hidden, true);
+  assert.equal($("setup-steps").hidden, true);
+  assert.equal($("full-settings-heading").hidden, false);
+  assert.equal($("area-step").hidden, false);
+  assert.equal($("dates-step").hidden, true);
+  assert.equal($("layers-step").hidden, false);
+  assert.equal($("region").value, "fixed");
+  assert.equal($("show-recovery").checked, true);
+  assert.equal($("show-burn").checked, true);
+  assert.equal($("show-districts").checked, true);
+
+  await settle();
+  assert.ok(calls.includes("/api/restoration/timeline"));
+  assert.ok(calls.includes("/api/districts"));
+  assert.ok(
+    layers.some((layer) =>
+      layer.url?.includes("/api/restoration/recovery/cogs/"),
+    ),
+  );
+  assert.ok(
+    layers.some((layer) =>
+      layer.url?.includes("/api/restoration/burn/cogs/"),
+    ),
+  );
+  assert.equal($("load-label").textContent, "Update map");
+  assert.equal($("explore-panel").hidden, false);
+  assert.equal($("activity-panel").hidden, true);
+
+  change("show-land-cover", true);
+  await submit();
+  assert.ok(
+    calls.some((url) => url.startsWith("/api/land-cover/selection?")),
+  );
+  assert.equal(window.document.body.dataset.scenario, "restoration");
+});
+
 test("prevention compares hazard and land cover side by side", async (t) => {
   const { $, change, submit, settle, maps, layers } = setup(
     t,
@@ -1430,7 +1512,7 @@ test("scenario 4 fixes 36LUM and synchronizes monthly burn and recovery", async 
   assert.equal($("region").selectedOptions[0].textContent, "36LUM");
   assert.equal(
     $("bbox").value,
-    "31.158465,-12.662595,32.082227,-11.753961",
+    "31.1572265625,-12.768946439456,32.18994140625,-11.738302371437",
   );
   assert.equal($("use-map").hidden, true);
   // Recovery is the primary (first) layer and is on by default.
@@ -1458,6 +1540,14 @@ test("scenario 4 fixes 36LUM and synchronizes monthly burn and recovery", async 
   // Enable it so the raster stacking order can still be verified.
   change("show-land-cover", true);
   await submit();
+  assert.deepEqual(
+    layers.find((layer) => layer.kind === "rectangle" && !layer.removed)
+      ?.bounds,
+    [
+      [-12.768946439456, 31.1572265625],
+      [-11.738302371437, 32.18994140625],
+    ],
+  );
   assert.equal(
     calls.filter((url) => url === "/api/restoration/timeline").length,
     1,

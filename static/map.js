@@ -2316,6 +2316,18 @@
       restorationTimelineIndex >= restorationTimeline.length - 1;
   }
   function configureRestorationTimeline(result) {
+    if (
+      scenario?.id === "restoration" &&
+      Array.isArray(result.bbox) &&
+      result.bbox.length === 4 &&
+      result.bbox.every((value) => Number.isFinite(Number(value)))
+    ) {
+      const rasterBbox = result.bbox.join(",");
+      if ($("bbox").value !== rasterBbox) {
+        $("bbox").value = rasterBbox;
+        updateArea(true);
+      }
+    }
     restorationTimeline = Array.isArray(result.timeline) ? result.timeline : [];
     restorationTimelineIndex = Math.max(
       0,

@@ -94,15 +94,13 @@ available under the area settings. Recent-date shortcuts use the browser's
 local calendar. Prediction defaults to September 1–30, 2026; its dates remain
 editable.
 
-The first visit normally opens a guided setup: **Area → Dates → Layers**, with one step
-visible at a time. Continue validates the current step; Back and completed step
-links retain the chosen settings. Scenarios 1 and 2 instead open the complete
-editable settings and automatically render their presets. Scenario 1 loads the
+Each scenario opens its complete editable settings and automatically renders its
+preset. Scenario 1 loads the
 2025 hazard index and district boundaries; Scenario 2 loads the previous calendar
-month's fire activity and district boundaries. Subsequent changes are applied with
-**Update map**. The default fire layer in the guided scenarios can be loaded with
-**Explore map**; environmental layers sit under an optional section. Pressing
-Enter on an early step advances the guide without downloading observations.
+month's fire activity and district boundaries; Scenario 3 loads its fixed-area
+FIRMS ignition points and district boundaries; Scenario 4 loads monthly recovery,
+burned area, and district boundaries for 36LUM. Subsequent changes are applied with
+**Update map**; environmental layers sit under an optional section.
 On mobile, the collapsed **Map workspace** menu opens the guide and resumes the current step.
 
 Warm light panels, forest-green text, and orange actions match the landing page.

@@ -48,7 +48,7 @@ try:
     )
     from .precipitation_client import PrecipitationError, get_precipitation, get_precipitation_for_tile
     from .fire_propagation import FirePropagationError, build_spread_forecast
-    from .restoration_cog_client import RestorationCogError, get_restoration_tile, list_restoration_months
+    from .restoration_cog_client import RESTORATION_BBOX, RestorationCogError, get_restoration_tile, list_restoration_months
     from .weather import PrecipitationForecastError, get_precipitation_forecast_map
     from .map_view import read_map_html
     from .qml_style import load_qml_style
@@ -84,7 +84,7 @@ except ImportError:  # Allow: python slim_fire/fire_api.py
     )
     from precipitation_client import PrecipitationError, get_precipitation, get_precipitation_for_tile
     from fire_propagation import FirePropagationError, build_spread_forecast
-    from restoration_cog_client import RestorationCogError, get_restoration_tile, list_restoration_months
+    from restoration_cog_client import RESTORATION_BBOX, RestorationCogError, get_restoration_tile, list_restoration_months
     from weather import PrecipitationForecastError, get_precipitation_forecast_map
     from map_view import read_map_html
     from qml_style import load_qml_style
@@ -897,6 +897,7 @@ def restoration_timeline() -> dict:
     return {
         "status": "available",
         "coverage": "MGRS tile 36LUM",
+        "bbox": list(RESTORATION_BBOX),
         "selected_period": products[-1].period,
         "burn_color": BURN_COLOR,
         "recovery_color": RECOVERY_COLOR,
