@@ -1040,7 +1040,7 @@ test("detection opens its editable preset and renders the previous-month map aut
 });
 
 test("detection compares eleven cached GWIS months with the matching SLIM burn map", async (t) => {
-  const { $, window, calls, layers, change, submit } = setup(
+  const { $, window, calls, layers, maps, change, submit } = setup(
     t,
     {
       "/api/restoration/timeline": {
@@ -1128,7 +1128,31 @@ test("detection compares eleven cached GWIS months with the matching SLIM burn m
       "FIRMS fire activity",
     ],
   );
+  const assertComparisonOutlines = () => {
+    const activeMaps = maps.filter((map) => !map.removed).slice(1);
+    assert.equal(activeMaps.length, 3);
+    for (const map of activeMaps) {
+      const outlines = [...map.layers].filter((layer) => layer.kind === "rectangle");
+      assert.equal(outlines.length, 1);
+      assert.equal(JSON.stringify(outlines[0].bounds), JSON.stringify([
+        [-12.768946439456, 31.1572265625],
+        [-11.738302371437, 32.18994140625],
+      ]));
+      assert.equal(outlines[0].options.dashArray, "5 6");
+      assert.equal(outlines[0].options.interactive, false);
+    }
+  };
+  assertComparisonOutlines();
+  await submit();
+  assertComparisonOutlines();
+  change("map-view", "single");
+  assert.equal($("comparison-grid").hidden, true);
+  change("map-view", "compare");
+  assertComparisonOutlines();
   $("explore-tab").click();
+  assert.ok(maps.filter((map) => !map.removed).slice(1).every((map) =>
+    [...map.layers].every((layer) => layer.kind !== "rectangle"),
+  ));
   assert.equal($("show-burn-comparison").checked, false);
   assert.equal($("show-fire").checked, true);
   assert.equal($("bbox").value, "21.9,-18.1,33.8,-8.2");

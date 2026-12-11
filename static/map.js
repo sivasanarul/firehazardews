@@ -814,6 +814,7 @@
         L.control.scale({ position: "bottomright", imperial: false }).addTo(comparisonMap);
       }
       addComparisonDistricts(entry);
+      addComparisonAreaOutline(entry);
       
       // For burn-land combined key, add both layers to the same map
       if (key === "burn-land") {
@@ -944,6 +945,33 @@
       areaOutline = null;
     }
   }
+  function createAreaOutline(target) {
+    return L.rectangle(selectedBounds, {
+      color: "#536f55",
+      weight: 1,
+      dashArray: "5 6",
+      fill: false,
+      interactive: false,
+    }).addTo(target);
+  }
+  function addComparisonAreaOutline(entry) {
+    if (
+      scenario?.id === "response" &&
+      $("show-burn-comparison").checked &&
+      $("region").value !== "district" &&
+      selectedBounds
+    )
+      entry.areaOutline = createAreaOutline(entry.map);
+  }
+  function updateComparisonAreaOutlines() {
+    for (const entry of comparisonMaps) {
+      if (entry.areaOutline) {
+        entry.map.removeLayer(entry.areaOutline);
+        entry.areaOutline = null;
+      }
+      addComparisonAreaOutline(entry);
+    }
+  }
   function clearDistrictHighlight() {
     if (districtHighlight) {
       map.removeLayer(districtHighlight);
@@ -954,15 +982,9 @@
     selectedBounds = readBounds();
     clearAreaOutline();
     // A highlighted district replaces the dashed query rectangle.
-    if ($("region").value !== "district") {
-      areaOutline = L.rectangle(selectedBounds, {
-        color: "#536f55",
-        weight: 1,
-        dashArray: "5 6",
-        fill: false,
-        interactive: false,
-      }).addTo(map);
-    }
+    if ($("region").value !== "district")
+      areaOutline = createAreaOutline(map);
+    updateComparisonAreaOutlines();
     refreshHeaderContext();
     if (fit) fitMapBounds(selectedBounds);
   }
@@ -1312,6 +1334,7 @@
       `${toggles.filter((id) => id !== "show-burn-comparison" && $(id).checked).length} selected`,
     );
     useBurnComparisonArea(true);
+    if (!$("show-burn-comparison").checked) updateComparisonAreaOutlines();
     refreshHeaderContext();
   }
   for (const id of [...toggles, "fire-display"])

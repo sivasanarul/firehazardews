@@ -56,7 +56,8 @@ Scenario 2 adds a dedicated **Burn comparison** tab between **Map settings**
 and **Results**. Opening it reveals the month and opacity controls and switches
 to the exact 36LUM footprint. It uses three synchronized panels: the GWIS MODIS
 & VIIRS NRT burned-area WMS, Scenario 4's SLIM monthly burn mask, and FIRMS
-detections for the same complete calendar month. Eleven calendar-month records
+detections for the same complete calendar month. Each panel shows the dashed
+36LUM footprint. Eleven calendar-month records
 cover January–November 2026. FastAPI
 proxies the GWIS PNG tiles, recolours non-transparent burned pixels purple for
 contrast, and caches each month separately under
