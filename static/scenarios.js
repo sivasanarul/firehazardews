@@ -45,6 +45,7 @@ window.SLIM_SCENARIOS = [
     available: [
       "FIRMS fire detections",
       "District boundaries",
+      "GWIS vs SLIM monthly burned area · 36LUM",
       "Land cover",
     ],
     future: [
@@ -52,7 +53,7 @@ window.SLIM_SCENARIOS = [
     ],
     defaults: ["show-districts"],
     autoLoad: true,
-    note: "Detect fires using a recent, monthly, or custom period, with district boundaries and optional land-cover context. Ground sensors are a future feature.",
+    note: "Detect fires using a recent, monthly, or custom period, with district boundaries, an eleven-month GWIS versus SLIM burned-area comparison for 36LUM, and optional land-cover context. Ground sensors are a future feature.",
   },
   {
     id: "prediction",

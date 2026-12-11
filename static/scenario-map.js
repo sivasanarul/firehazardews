@@ -57,6 +57,11 @@
   // Burned area is a restoration-only layer.
   const contextSettings = document.querySelector(".context-settings");
   const burnCard = document.getElementById("burn-card");
+  const burnComparisonCard = document.getElementById("burn-comparison-card");
+  const burnTab = document.getElementById("burn-tab");
+  if (burnComparisonCard)
+    burnComparisonCard.hidden = scenario.id !== "response";
+  if (burnTab) burnTab.hidden = scenario.id !== "response";
   // Vegetation fuel and precipitation support prediction only. Land cover
   // remains available in every scenario.
   for (const [id, scenarios] of [

@@ -15,6 +15,8 @@
     scenario?.id === "prevention" || scenario?.id === "restoration";
   const stepSequence = skipsDates ? [0, 2] : [0, 1, 2];
   const defaultBbox = scenario?.fixedArea?.bbox || "21.9,-18.1,33.8,-8.2";
+  const BURN_COMPARISON_BBOX =
+    "31.1572265625,-12.768946439456,32.18994140625,-11.738302371437";
   const areaLabel = () =>
     scenario?.fixedArea?.label ||
     ($("region").value === "zambia"
@@ -30,6 +32,7 @@
   let hazardStyle = null;
   let burnStyle = null;
   let burnPeriod = null;
+  let burnComparisonPeriod = null;
   let recoveryStyle = null;
   let fuelStyle = null;
   let fwiResult = null;
@@ -42,6 +45,7 @@
   let setupStep = 0;
   let unlockedStep = 0;
   let currentPanel = "explore";
+  let burnComparisonPreviousSelection = null;
   let explored = false;
   let fullControls = false;
   const guidance = [
@@ -188,7 +192,7 @@
     $("workspace-state").title = message;
   }
   function refreshActions() {
-    const settings = currentPanel === "explore";
+    const settings = currentPanel === "explore" || currentPanel === "burn";
     $("next-step").hidden = !settings || fullControls || setupStep === 2;
     $("load").hidden = !settings || (!fullControls && setupStep !== 2);
     $("edit-settings").hidden = settings;
@@ -308,7 +312,7 @@
   showStep(0);
   function setPanel(name) {
     currentPanel = name;
-    for (const panel of ["explore", "activity"]) {
+    for (const panel of ["explore", "burn", "activity"]) {
       const active = panel === name;
       $(panel + "-panel").hidden = !active;
       $(panel + "-tab").classList.toggle("active", active);
@@ -318,6 +322,8 @@
     refreshActions();
     if (name === "activity")
       setText("status", "Select an observation to find it on the map.");
+    else if (name === "burn")
+      setText("status", "Choose a month, then update the comparison maps.");
     else
       setText(
         "status",
@@ -326,20 +332,67 @@
           : guidance[setupStep].hint,
       );
   }
-  for (const name of ["explore", "activity"]) {
-    $(name + "-tab").addEventListener("click", () => setPanel(name));
+  const panelNames = [
+    "explore",
+    ...(scenario?.id === "response" ? ["burn"] : []),
+    "activity",
+  ];
+  function activateBurnComparisonWorkspace() {
+    if (!burnComparisonPreviousSelection) {
+      burnComparisonPreviousSelection = {
+        bbox: $("bbox").value,
+        region: $("region").value,
+        district: $("district").value,
+        fire: $("show-fire").checked,
+        start: $("start").value,
+        end: $("end").value,
+      };
+    }
+    const period = $("burn-comparison-month").value;
+    const bounds = monthBounds(period);
+    $("start").value = bounds.start;
+    $("end").value = bounds.end;
+    $("show-fire").checked = true;
+    $("show-burn-comparison").checked = true;
+    selectionChanged();
+  }
+  function restoreMapSettingsWorkspace() {
+    if (!burnComparisonPreviousSelection) return;
+    const previous = burnComparisonPreviousSelection;
+    burnComparisonPreviousSelection = null;
+    $("show-burn-comparison").checked = false;
+    $("show-fire").checked = previous.fire;
+    $("bbox").value = previous.bbox;
+    $("start").value = previous.start;
+    $("end").value = previous.end;
+    $("region").value = previous.region;
+    $("district").value = previous.district;
+    $("district-field").hidden = previous.region !== "district";
+    selectionChanged();
+    updateArea(true);
+  }
+  for (const name of panelNames) {
+    $(name + "-tab").addEventListener("click", () => {
+      if (name === "burn") activateBurnComparisonWorkspace();
+      else if (name === "explore" && currentPanel === "burn")
+        restoreMapSettingsWorkspace();
+      setPanel(name);
+    });
     $(name + "-tab").addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
         return;
       event.preventDefault();
+      const current = panelNames.indexOf(name);
       const next =
         event.key === "Home"
-          ? "explore"
+          ? panelNames[0]
           : event.key === "End"
-            ? "activity"
-            : name === "explore"
-              ? "activity"
-              : "explore";
+            ? panelNames.at(-1)
+            : panelNames[
+                (current + (event.key === "ArrowRight" ? 1 : -1) +
+                  panelNames.length) %
+                  panelNames.length
+              ];
       setPanel(next);
       $(next + "-tab").focus();
     });
@@ -463,8 +516,19 @@
         "error",
       );
   });
-  const comparisonOrder = ["hazard", "fire", "fwi", "burn", "land", "fuel"];
+  const comparisonOrder = [
+    "gwis-burn",
+    "slim-burn",
+    "hazard",
+    "fire",
+    "fwi",
+    "burn",
+    "land",
+    "fuel",
+  ];
   const comparisonTitles = {
+    "gwis-burn": "GWIS MODIS/VIIRS burned area",
+    "slim-burn": "SLIM 36LUM burned area",
     hazard: "Hazard map",
     fire: "FIRMS fire activity",
     fwi: "Fire Weather Index",
@@ -474,6 +538,8 @@
     "burn-land": "Land cover",
   };
   const comparisonOpacityInputs = {
+    "gwis-burn": "gwis-burn-opacity",
+    "slim-burn": "slim-compare-opacity",
     hazard: "hazard-opacity",
     fwi: "fwi-opacity",
     burn: "burn-opacity",
@@ -637,7 +703,10 @@
       title.textContent = comparisonTitles[key];
       const legend = document.createElement("details");
       legend.className = "comparison-legend";
-      legend.open = scenario?.id === "prevention";
+      legend.open =
+        scenario?.id === "prevention" ||
+        key === "gwis-burn" ||
+        key === "slim-burn";
       const summary = document.createElement("summary");
       summary.textContent = "Legend and opacity";
       const legendContent = document.createElement("div");
@@ -724,7 +793,16 @@
         minZoom: 2,
         worldCopyJump: true,
       });
-      const entry = { key, map: comparisonMap, legend: legendContent, status };
+      const entry = {
+        key,
+        map: comparisonMap,
+        legend: legendContent,
+        status,
+        opacity:
+          key === "burn-land"
+            ? null
+            : legend.querySelector('input[type="range"]'),
+      };
       comparisonMaps.push(entry);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
@@ -887,6 +965,14 @@
     }
     refreshHeaderContext();
     if (fit) fitMapBounds(selectedBounds);
+  }
+  function useBurnComparisonArea(fit = false) {
+    if (scenario?.id !== "response" || !$("show-burn-comparison").checked)
+      return;
+    $("bbox").value = BURN_COMPARISON_BBOX;
+    if ($("region").querySelector('option[value="custom"]'))
+      $("region").value = "custom";
+    updateArea(fit);
   }
   async function loadDistrictList() {
     if (districtList) return districtList;
@@ -1197,6 +1283,7 @@
     "show-fwi",
     "show-hazard",
     "show-burn",
+    "show-burn-comparison",
     "show-recovery",
     "show-districts",
     "show-land-cover",
@@ -1222,17 +1309,26 @@
     }
     setText(
       "selected-count",
-      `${toggles.filter((id) => $(id).checked).length} selected`,
+      `${toggles.filter((id) => id !== "show-burn-comparison" && $(id).checked).length} selected`,
     );
+    useBurnComparisonArea(true);
     refreshHeaderContext();
   }
   for (const id of [...toggles, "fire-display"])
     $(id).addEventListener("change", selectionChanged);
+  $("burn-comparison-month").addEventListener("change", () => {
+    const bounds = monthBounds($("burn-comparison-month").value);
+    $("start").value = bounds.start;
+    $("end").value = bounds.end;
+    refreshHeaderContext();
+  });
   selectionChanged();
   for (const [id, key] of [
     ["fwi-opacity", "fwi"],
     ["hazard-opacity", "hazard"],
     ["burn-opacity", "burn"],
+    ["gwis-burn-opacity", "gwis-burn"],
+    ["slim-compare-opacity", "slim-burn"],
     ["recovery-opacity", "recovery"],
     ["land-cover-opacity", "land"],
     ["fuel-opacity", "fuel"],
@@ -1249,7 +1345,7 @@
       // The FWI layer can be a point marker, which has no setOpacity.
       else overlays.get(key)?.setOpacity?.(Number($(id).value) / 100);
       const entry = comparisonMaps.find((item) => item.key === key);
-      if (entry) {
+      if (entry?.opacity) {
         entry.opacity.value = $(id).value;
         entry.opacity.nextElementSibling.textContent = `${$(id).value}%`;
       }
@@ -1318,6 +1414,7 @@
     "show-hazard": "hazard",
     "show-recovery": "recovery",
     "show-burn": "burn",
+    "show-burn-comparison": "gwis-burn",
     "show-land-cover": "land",
     "show-fuel": "fuel",
   };
@@ -2515,6 +2612,16 @@
         burnStyle?.color || "#c2410c",
         `Burned area${burnPeriod ? ` · ${burnPeriod === "yearly" && burnStyle ? burnStyle.year : burnPeriod}` : ""}`,
       );
+    if (has("gwis-burn"))
+      row(
+        "#7c3aed",
+        `GWIS MODIS/VIIRS NRT burned area${burnComparisonPeriod ? ` · ${burnComparisonPeriod}` : ""}`,
+      );
+    if (has("slim-burn"))
+      row(
+        "#c2410c",
+        `SLIM monthly burn mask${burnComparisonPeriod ? ` · ${burnComparisonPeriod}` : ""}`,
+      );
     if (has("fuel")) {
       const title = document.createElement("p");
       title.textContent = "Vegetation fuel · GWIS Global Fuelmap";
@@ -2592,6 +2699,7 @@
       advanceStep();
       return;
     }
+    useBurnComparisonArea(false);
     let bounds;
     try {
       bounds = readBounds();
@@ -2630,6 +2738,11 @@
     const restorationData = () => {
       restorationDataPromise ||= json("/api/restoration/timeline");
       return restorationDataPromise;
+    };
+    let gwisBurnDataPromise = null;
+    const gwisBurnData = () => {
+      gwisBurnDataPromise ||= json("/api/gwis-burned-area/timeline");
+      return gwisBurnDataPromise;
     };
     if (scenario?.id === "prediction") {
       window.dispatchEvent(
@@ -2822,6 +2935,53 @@
             run,
           );
         });
+      if ($("show-burn-comparison").checked) {
+        const period = $("burn-comparison-month").value;
+        burnComparisonPeriod = period;
+        task("gwis-burn", `GWIS burned area ${period}`, async () => {
+          const result = await gwisBurnData();
+          const item = result.timeline?.find(
+            (candidate) => candidate.period === period,
+          );
+          if (!item) throw new Error(`GWIS has no cached layer for ${period}.`);
+          if (item.has_data === false) {
+            state(
+              "gwis-burn",
+              `GWIS ${period}: the source returned no burned-area pixels for 36LUM`,
+            );
+            return;
+          }
+          tiles(
+            "gwis-burn",
+            `GWIS burned area ${period}`,
+            item.tile_url,
+            {
+              opacity: Number($("gwis-burn-opacity").value) / 100,
+              attribution: "GWIS MODIS & VIIRS NRT burned area © JRC",
+            },
+            run,
+          );
+        });
+        task("slim-burn", `SLIM burned area ${period}`, async () => {
+          const result = await restorationData();
+          const item = result.timeline?.find(
+            (candidate) => candidate.period === period,
+          );
+          if (!item) throw new Error(`SLIM has no 36LUM layer for ${period}.`);
+          tiles(
+            "slim-burn",
+            `SLIM burned area ${period}`,
+            item.burn_url,
+            {
+              opacity: Number($("slim-compare-opacity").value) / 100,
+              attribution: "SLIM monthly 36LUM burn mask",
+            },
+            run,
+          );
+        });
+      } else {
+        burnComparisonPeriod = null;
+      }
       if ($("show-districts").checked)
         task("districts", "District boundaries", async () => {
           const data = await loadDistrictGeometry();
@@ -2958,7 +3118,9 @@
       }
       $("load").setAttribute("aria-busy", "false");
       showStep(setupStep);
-      if ((loaded || fwiResult) && !scenario?.autoLoad) setPanel("activity");
+      if (currentPanel === "burn") setPanel("burn");
+      else if ((loaded || fwiResult) && !scenario?.autoLoad)
+        setPanel("activity");
       else setPanel("explore");
       const errors = [...layerStates.values()].some((item) => item.error);
       setText(

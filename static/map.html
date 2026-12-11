@@ -191,6 +191,17 @@
             <svg><use href="#i-map" /></svg>Map settings</button
           ><button
             type="button"
+            id="burn-tab"
+            class="tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="burn-panel"
+            tabindex="-1"
+            hidden
+          >
+            <svg><use href="#i-leaf" /></svg>Burn comparison</button
+          ><button
+            type="button"
             id="activity-tab"
             class="tab"
             role="tab"
@@ -642,6 +653,85 @@
                   </div>
                 </div>
               </details>
+            </section>
+          </div>
+          <div
+            class="sidebar-scroll burn-comparison-panel"
+            id="burn-panel"
+            role="tabpanel"
+            aria-labelledby="burn-tab"
+            hidden
+          >
+            <section
+              class="featured-comparison layer-card"
+              id="burn-comparison-card"
+              aria-labelledby="burn-comparison-title"
+              hidden
+            >
+              <span class="featured-comparison-badge">Comparison workspace</span>
+              <h2 id="burn-comparison-title">Burned-area comparison</h2>
+              <p>
+                Compare monthly GWIS MODIS/VIIRS burned area with the SLIM
+                36LUM burn mask and FIRMS detections on synchronized maps.
+              </p>
+              <input
+                id="show-burn-comparison"
+                type="checkbox"
+                aria-controls="burn-comparison-settings"
+                aria-expanded="false"
+                hidden
+              />
+              <div
+                class="layer-settings featured-comparison-settings"
+                id="burn-comparison-settings"
+                hidden
+              >
+                <label for="burn-comparison-month">Comparison month</label>
+                <select id="burn-comparison-month">
+                  <option value="2026-01">January 2026</option>
+                  <option value="2026-02">February 2026</option>
+                  <option value="2026-03">March 2026</option>
+                  <option value="2026-04">April 2026</option>
+                  <option value="2026-05">May 2026</option>
+                  <option value="2026-06">June 2026</option>
+                  <option value="2026-07">July 2026</option>
+                  <option value="2026-08">August 2026</option>
+                  <option value="2026-09">September 2026</option>
+                  <option value="2026-10">October 2026</option>
+                  <option value="2026-11" selected>November 2026</option>
+                </select>
+                <div class="comparison-source-key" aria-label="Compared products">
+                  <div><i class="gwis"></i><span><strong>GWIS</strong><small>MODIS/VIIRS NRT burned area</small></span></div>
+                  <div><i class="slim"></i><span><strong>SLIM</strong><small>Monthly 36LUM burn mask</small></span></div>
+                  <div><i class="firms"></i><span><strong>FIRMS</strong><small>Fire detections for the selected month</small></span></div>
+                </div>
+                <label class="range-label" for="gwis-burn-opacity"
+                  >GWIS opacity<output id="gwis-burn-opacity-value"
+                    >80%</output
+                  ></label
+                ><input
+                  id="gwis-burn-opacity"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="80"
+                />
+                <label class="range-label" for="slim-compare-opacity"
+                  >SLIM opacity<output id="slim-compare-opacity-value"
+                    >80%</output
+                  ></label
+                ><input
+                  id="slim-compare-opacity"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="80"
+                />
+                <p class="field-note">
+                  Uses the exact Scenario 4 raster footprint. January–March
+                  contain no GWIS burned pixels over 36LUM.
+                </p>
+              </div>
             </section>
           </div>
           <div

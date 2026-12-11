@@ -5,6 +5,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM } = require("jsdom");
 const root = path.resolve(__dirname, "../..");
+const BURN_COMPARISON_BBOX =
+  "31.1572265625,-12.768946439456,32.18994140625,-11.738302371437";
 const html = fs.readFileSync(path.join(root, "static/map.html"), "utf8");
 const script = fs.readFileSync(path.join(root, "static/map.js"), "utf8");
 const precipitationScript = fs.readFileSync(
@@ -355,6 +357,28 @@ function setup(
                     recovery_url: "/api/restoration/recovery/cogs/2026-02/{z}/{x}/{y}.png?revision=r2",
                   },
                 ],
+              }
+          : pathname === "/api/gwis-burned-area/timeline"
+            ? {
+                status: "available",
+                coverage: "MGRS tile 36LUM",
+                bbox: [
+                  31.1572265625,
+                  -12.768946439456,
+                  32.18994140625,
+                  -11.738302371437,
+                ],
+                selected_period: "2026-11",
+                source: "GWIS MODIS & VIIRS NRT burned area",
+                timeline: Array.from({ length: 11 }, (_, index) => {
+                  const period = `2026-${String(index + 1).padStart(2, "0")}`;
+                  return {
+                    period,
+                    start: `${period}-01`,
+                    end: monthEnd(period),
+                    tile_url: `/api/gwis-burned-area/${period}/{z}/{x}/{y}.png`,
+                  };
+                }),
               }
           : pathname === "/api/hazard/style"
             ? {
@@ -1013,6 +1037,103 @@ test("detection opens its editable preset and renders the previous-month map aut
     calls.some((url) => url.startsWith("/api/land-cover/selection?")),
   );
   assert.equal(window.document.body.dataset.scenario, "response");
+});
+
+test("detection compares eleven cached GWIS months with the matching SLIM burn map", async (t) => {
+  const { $, window, calls, layers, change, submit } = setup(
+    t,
+    {
+      "/api/restoration/timeline": {
+        status: "available",
+        coverage: "MGRS tile 36LUM",
+        bbox: [
+          31.1572265625,
+          -12.768946439456,
+          32.18994140625,
+          -11.738302371437,
+        ],
+        selected_period: "2026-11",
+        burn_color: "#c2410c",
+        recovery_color: "#2f8f5b",
+        timeline: [
+          {
+            period: "2026-11",
+            start: "2026-11-01",
+            end: "2026-11-30",
+            burn_url:
+              "/api/restoration/burn/cogs/2026-11/{z}/{x}/{y}.png?revision=b11",
+            recovery_url:
+              "/api/restoration/recovery/cogs/2026-11/{z}/{x}/{y}.png?revision=r11",
+          },
+        ],
+      },
+    },
+    { scenario: "response" },
+  );
+
+  assert.equal($("burn-tab").hidden, false);
+  assert.equal($("burn-panel").hidden, true);
+  assert.equal($("burn-comparison-card").hidden, false);
+  assert.equal(
+    $("burn-comparison-card").closest("#burn-panel"),
+    $("burn-panel"),
+  );
+  assert.equal(
+    $("burn-comparison-card").closest("details.context-settings"),
+    null,
+  );
+  assert.equal($("burn-comparison-settings").hidden, true);
+  $("burn-tab").click();
+  assert.equal($("burn-panel").hidden, false);
+  assert.equal($("explore-panel").hidden, true);
+  assert.equal($("show-burn-comparison").checked, true);
+  assert.equal($("show-fire").checked, true);
+  assert.equal($("start").value, "2026-11-01");
+  assert.equal($("end").value, "2026-11-30");
+  assert.equal($("burn-comparison-settings").hidden, false);
+  assert.equal($("burn-comparison-month").options.length, 11);
+  assert.equal($("burn-comparison-month").value, "2026-11");
+  assert.equal(
+    $("bbox").value,
+    "31.1572265625,-12.768946439456,32.18994140625,-11.738302371437",
+  );
+
+  await submit();
+  assert.equal($("burn-panel").hidden, false);
+  assert.ok(calls.includes("/api/gwis-burned-area/timeline"));
+  assert.ok(calls.includes("/api/restoration/timeline"));
+  const fireRequest = calls.find((url) => url.startsWith("/api/fires?"));
+  const fireParams = new URL(fireRequest, "http://localhost").searchParams;
+  assert.equal(fireParams.get("bbox"), BURN_COMPARISON_BBOX);
+  assert.equal(fireParams.get("start"), "2026-11-01");
+  assert.equal(fireParams.get("end"), "2026-11-30");
+  assert.ok(
+    layers.some((layer) =>
+      layer.url?.includes("/api/gwis-burned-area/2026-11/"),
+    ),
+  );
+  assert.ok(
+    layers.some((layer) =>
+      layer.url?.includes("/api/restoration/burn/cogs/2026-11/"),
+    ),
+  );
+  assert.equal($("comparison-grid").hidden, false);
+  assert.deepEqual(
+    [...window.document.querySelectorAll("#comparison-grid h3")].map(
+      (heading) => heading.textContent,
+    ),
+    [
+      "GWIS MODIS/VIIRS burned area",
+      "SLIM 36LUM burned area",
+      "FIRMS fire activity",
+    ],
+  );
+  $("explore-tab").click();
+  assert.equal($("show-burn-comparison").checked, false);
+  assert.equal($("show-fire").checked, true);
+  assert.equal($("bbox").value, "21.9,-18.1,33.8,-8.2");
+  assert.equal($("start").value, `${previousMonthPeriod()}-01`);
+  assert.equal($("end").value, monthEnd(previousMonthPeriod()));
 });
 
 test("prediction opens its editable preset and renders the fixed-area map automatically", async (t) => {

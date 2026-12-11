@@ -30,7 +30,7 @@ try:
     )
     from .fire_weather_client import FireWeatherError, FireWeatherUnavailable, failed_fire_weather_result, get_ewds_fwi_raster, get_fire_weather_index, get_gwis_fwi_raster, get_gwis_fwi_tile
     from .landscape_client import BURN_COLOR, RECOVERY_COLOR, LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
-    from .burned_area_client import BurnedAreaError, get_burned_area_tile
+    from .burned_area_client import GWIS_DEMO_EMPTY_PERIODS, BurnedAreaError, colorize_burned_area_tile, get_burned_area_tile, monthly_burned_area_dates, monthly_burned_area_periods
     from .consolidate_15days import consolidate_fire_events
     from .firms_client import FirmsClient, FirmsError, parse_bbox
     from .fuel_client import FuelError, fuel_style, get_fuel_tile, GWIS_FUEL_LAYER
@@ -66,7 +66,7 @@ except ImportError:  # Allow: python slim_fire/fire_api.py
     )
     from fire_weather_client import FireWeatherError, FireWeatherUnavailable, failed_fire_weather_result, get_ewds_fwi_raster, get_fire_weather_index, get_gwis_fwi_raster, get_gwis_fwi_tile
     from landscape_client import BURN_COLOR, RECOVERY_COLOR, LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
-    from burned_area_client import BurnedAreaError, get_burned_area_tile
+    from burned_area_client import GWIS_DEMO_EMPTY_PERIODS, BurnedAreaError, colorize_burned_area_tile, get_burned_area_tile, monthly_burned_area_dates, monthly_burned_area_periods
     from consolidate_15days import consolidate_fire_events
     from firms_client import FirmsClient, FirmsError, parse_bbox
     from fuel_client import FuelError, fuel_style, get_fuel_tile, GWIS_FUEL_LAYER
@@ -807,6 +807,68 @@ def burned_area_tile(
         content=content,
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/api/gwis-burned-area/timeline")
+def gwis_burned_area_timeline() -> dict:
+    """List the eleven cached monthly GWIS layers used in the 36LUM demo."""
+    timeline = [
+        {
+            "period": period,
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "tile_url": (
+                f"/api/gwis-burned-area/{period}/"
+                "{z}/{x}/{y}.png?style=purple-v1"
+            ),
+            "has_data": period not in GWIS_DEMO_EMPTY_PERIODS,
+        }
+        for period, start, end in monthly_burned_area_periods()
+    ]
+    return {
+        "status": "available",
+        "coverage": "MGRS tile 36LUM",
+        "bbox": list(RESTORATION_BBOX),
+        "selected_period": timeline[-1]["period"],
+        "source": "GWIS MODIS & VIIRS NRT burned area",
+        "timeline": timeline,
+    }
+
+
+@app.get(
+    "/api/gwis-burned-area/{period}/{z}/{x}/{y}.png",
+    include_in_schema=False,
+)
+def gwis_monthly_burned_area_tile(
+    period: str,
+    z: int,
+    x: int,
+    y: int,
+) -> Response:
+    """Proxy and cache one calendar month of GWIS burned area by period."""
+    try:
+        start, end = monthly_burned_area_dates(period)
+        content = get_burned_area_tile(
+            x=x,
+            y=y,
+            z=z,
+            start=start,
+            end=end,
+            cache_dir=(
+                Path(os.getenv("GWIS_CACHE_DIR", ".cache/gwis_burned_area"))
+                / period
+            ),
+        )
+        content = colorize_burned_area_tile(content)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BurnedAreaError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return Response(
+        content=content,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
 
 

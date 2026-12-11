@@ -52,12 +52,21 @@ and recovery layers use the single map, with a note explaining why. Scenario 1
 compares the hazard map and land cover side by side when both are selected. The
 normalized FWI layer gets its own comparison panel and reports its selected
 dekad date and raster coverage.
-Fire activity and burned area can
-be selected independently to overlay FIRMS detections (or 15-day event polygons)
-with the time-filtered GWIS MODIS & VIIRS NRT burned-area WMS.
-The browser requests same-origin tile URLs; FastAPI proxies and
-caches the upstream PNG tiles under `.cache/gwis_burned_area`. Set
-`GWIS_CACHE_DIR` to override that location.
+Scenario 2 adds a dedicated **Burn comparison** tab between **Map settings**
+and **Results**. Opening it reveals the month and opacity controls and switches
+to the exact 36LUM footprint. It uses three synchronized panels: the GWIS MODIS
+& VIIRS NRT burned-area WMS, Scenario 4's SLIM monthly burn mask, and FIRMS
+detections for the same complete calendar month. Eleven calendar-month records
+cover January–November 2026. FastAPI
+proxies the GWIS PNG tiles, recolours non-transparent burned pixels purple for
+contrast, and caches each month separately under
+`.cache/gwis_burned_area/<YYYY-MM>`; set `GWIS_CACHE_DIR` to override that
+location. January–March are retained in the timeline but explicitly report
+that GWIS returned no burned pixels over 36LUM. Pre-warm the normal demo zooms with:
+
+```bash
+python cache_gwis_burned_area.py --min-zoom 8 --max-zoom 10 --workers 6
+```
 
 Enable `Land cover` to select the SLIM COG whose year is nearest the midpoint
 of the requested start/end interval. Available configured years are 2000,
@@ -257,9 +266,9 @@ roadmaps. Greyed roadmap entries are informational and cannot load data. **Plann
 includes the brief's future prototype modules and integrations still needed by this
 viewer (risk assessment, fire propagation).
 **Concept** covers ground sensors and pseudo emission. Risk assessment is **Planned**.
-The GWIS near-real-time burned-area layer is not currently exposed in the UI;
-the SLIM monthly/yearly burn masks replace it. Pseudo emission retains the brief's
-uncertainty about its scope.
+The GWIS near-real-time burned-area layer is exposed only through Scenario 2's
+36LUM comparison demo. Pseudo emission retains the brief's uncertainty about
+its scope.
 
 ### Environmental context and future scope
 
@@ -314,7 +323,8 @@ visual layout and real tile review.
 
 Routes: `/api/hazard/style`, `/api/hazard/tiles/{z}/{x}/{y}.png`,
 `/api/burn/style`, `/api/burn/tiles/{z}/{x}/{y}.png`, `/api/recovery/style`,
-`/api/recovery/tiles/{z}/{x}/{y}.png`, `/api/districts`.
+`/api/recovery/tiles/{z}/{x}/{y}.png`, `/api/gwis-burned-area/timeline`,
+`/api/gwis-burned-area/{period}/{z}/{x}/{y}.png`, `/api/districts`.
 District geometry is cached in process memory; restart the API after replacing
 that source. Clear the relevant tile cache if replacing a raster at the same
 URL. Scenario 3 exposes `/api/fire-propagation`, which combines Open-Meteo's

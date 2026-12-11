@@ -2,21 +2,78 @@
 
 from __future__ import annotations
 
+from calendar import monthrange
 from datetime import date
 from hashlib import sha256
+from io import BytesIO
 from math import pi
 from pathlib import Path
 
+from PIL import Image
 import requests
 
 
 GWIS_WMS_URL = "https://maps.effis.emergency.copernicus.eu/gwis"
 GWIS_BURNED_AREA_LAYER = "nrt.ba"
 WEB_MERCATOR_LIMIT = 20_037_508.342789244
+GWIS_DEMO_YEAR = 2026
+GWIS_DEMO_END_MONTH = 11
+# The pre-warmed 36LUM cache contains no non-transparent GWIS pixels in these
+# months. Keep them in the eleven-month timeline, but identify them honestly.
+GWIS_DEMO_EMPTY_PERIODS = {"2026-01", "2026-02", "2026-03"}
 
 
 class BurnedAreaError(RuntimeError):
     """Raised when a GWIS burned-area tile cannot be retrieved."""
+
+
+def monthly_burned_area_periods(
+    year: int = GWIS_DEMO_YEAR,
+    end_month: int = GWIS_DEMO_END_MONTH,
+) -> tuple[tuple[str, date, date], ...]:
+    """Return complete calendar months used by the 36LUM comparison demo."""
+    if not 1 <= end_month <= 12:
+        raise ValueError("end_month must be between 1 and 12")
+    return tuple(
+        (
+            f"{year}-{month:02d}",
+            date(year, month, 1),
+            date(year, month, monthrange(year, month)[1]),
+        )
+        for month in range(1, end_month + 1)
+    )
+
+
+def monthly_burned_area_dates(period: str) -> tuple[date, date]:
+    """Resolve one supported YYYY-MM demo period to its calendar bounds."""
+    matches = {
+        item_period: (start, end)
+        for item_period, start, end in monthly_burned_area_periods()
+    }
+    try:
+        return matches[period]
+    except KeyError as exc:
+        raise ValueError(
+            f"period must be between {GWIS_DEMO_YEAR}-01 and "
+            f"{GWIS_DEMO_YEAR}-{GWIS_DEMO_END_MONTH:02d}"
+        ) from exc
+
+
+def colorize_burned_area_tile(
+    content: bytes,
+    color: tuple[int, int, int] = (124, 58, 237),
+) -> bytes:
+    """Turn subtle GWIS WMS pixels into a high-contrast comparison layer."""
+    with Image.open(BytesIO(content)) as source:
+        rgba = source.convert("RGBA")
+        alpha = rgba.getchannel("A").point(
+            lambda value: 0 if value < 16 else max(190, value)
+        )
+        styled = Image.new("RGBA", rgba.size, (*color, 0))
+        styled.putalpha(alpha)
+        output = BytesIO()
+        styled.save(output, format="PNG", optimize=True)
+        return output.getvalue()
 
 
 def tile_bbox(x: int, y: int, z: int) -> tuple[float, float, float, float]:
