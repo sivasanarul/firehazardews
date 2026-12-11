@@ -5,29 +5,29 @@
    ===================================================================== */
 
 :root {
-  --t-paper: #f2f4ec;
+  --t-paper: #f3f5fa;
   --t-surface: #ffffff;
-  --t-surface-soft: #f7f9f2;
-  --t-surface-sunken: #eef2e7;
-  --t-ink: #16332a;
-  --t-ink-soft: #3f5c50;
-  --t-muted: #6d7f74;
-  --t-line: #e2e8da;
-  --t-line-strong: #d0dac6;
-  --t-accent: #c96a34;
-  --t-accent-hover: #b75a26;
-  --t-accent-soft: #fbeee3;
-  --t-forest: #17322c;
-  --t-r-sm: 10px;
-  --t-r: 14px;
-  --t-r-lg: 20px;
-  --t-shadow-sm: 0 1px 2px #16332a0d, 0 3px 10px #16332a0a;
-  --t-shadow: 0 6px 16px #16332a0f, 0 18px 44px #16332a12;
-  --t-ring: 0 0 0 3px #c96a3438;
-  /* Selected layer-card highlight. Every scenario reuses the scenario 1
-     (prevention) palette so the selected treatment is identical everywhere. */
-  --layer-card-selected-accent: #b7cbaa;
-  --layer-card-selected-soft: #edf3e8;
+  --t-surface-soft: #edf1fa;
+  --t-surface-sunken: #e1e7f4;
+  --t-ink: #20345f;
+  --t-ink-soft: #3e5074;
+  --t-muted: #526075;
+  --t-line: #b7c4de;
+  --t-line-strong: #8293b4;
+  --t-accent: #2c4389;
+  --t-accent-hover: #203369;
+  --t-accent-soft: #e8eefb;
+  --t-lime: #91c83e;
+  --t-yellow: #edc145;
+  --t-forest: #2c4389;
+  --t-r-sm: 6px;
+  --t-r: 8px;
+  --t-r-lg: 10px;
+  --t-shadow-sm: 0 1px 2px #20345f12, 0 3px 10px #20345f0d;
+  --t-shadow: 0 6px 16px #20345f14, 0 18px 44px #20345f14;
+  --t-ring: 0 0 0 3px #2c438938;
+  --layer-card-selected-accent: #2c4389;
+  --layer-card-selected-soft: #e8eefb;
 }
 
 body {
@@ -48,12 +48,6 @@ body {
 
 body.landing {
   background: var(--t-paper);
-  background-image: radial-gradient(
-    120% 90% at 82% -10%,
-    #e7efe0 0%,
-    #f2f4ec 46%,
-    #f2f4ec 100%
-  );
   color: var(--t-ink);
 }
 
@@ -66,54 +60,59 @@ body.landing main {
 body.landing .hero {
   gap: 48px;
   min-height: 440px;
-  padding: 88px 0 74px;
+  padding: 64px 40px;
   align-items: center;
+  background: var(--t-accent);
+  color: #fff;
 }
 body.landing .hero-copy {
   max-width: 560px;
 }
 body.landing .hero .eyebrow,
 body.landing .eyebrow {
-  color: #6a7f66;
+  color: var(--t-muted);
   font-size: 11px;
   letter-spacing: 1.6px;
   font-weight: 700;
+}
+body.landing .hero .eyebrow {
+  color: #d5def5;
 }
 body.landing .hero h1 {
   font-size: clamp(42px, 4.4vw, 62px);
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.05;
-  color: var(--t-ink);
+  color: #fff;
 }
 body.landing .hero h1 em {
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
   font-weight: 400;
-  color: var(--t-accent);
+  color: var(--t-lime);
 }
 body.landing .hero-purpose {
   margin-top: 24px;
   font-size: 19px;
-  color: var(--t-ink-soft);
+  color: #fff;
 }
 body.landing .hero-description {
   margin-top: 10px;
   font-size: 15.5px;
   line-height: 1.8;
-  color: var(--t-muted);
+  color: #d5def5;
 }
 
 /* Cycle graphic ------------------------------------------------------- */
 body.landing .cycle {
-  margin-right: 12px;
+  margin-right: 0;
 }
 body.landing .orbit {
-  border-color: #cbd9c6;
+  border-color: #93a6d9;
 }
 body.landing .cycle-label {
-  background: #f2f4ec;
-  color: #4d675a;
+  background: var(--t-accent);
+  color: #fff;
   font-size: 12px;
   font-weight: 600;
   border-radius: 999px;
@@ -127,16 +126,16 @@ body.landing .cycle-label::before {
 }
 body.landing .cycle-label.is-active,
 body.landing .cycle-label:hover {
-  background: #fff;
-  border-color: var(--scenario-accent);
-  color: var(--scenario-ink);
+  background: var(--t-lime);
+  border-color: var(--t-lime);
+  color: var(--t-ink);
   box-shadow: var(--t-shadow);
 }
 body.landing .cycle-center {
   font-size: 22px;
 }
 body.landing #cycle-kicker {
-  color: var(--t-muted);
+  color: #d5def5;
   font-size: 12px;
   letter-spacing: 0.3px;
 }
@@ -144,10 +143,10 @@ body.landing #cycle-word {
   font-family: Georgia, serif;
   font-size: 27px;
   font-style: italic;
-  color: var(--t-accent);
+  color: var(--t-yellow);
 }
 body.landing .cycle-hint {
-  color: #7d8c79;
+  color: #d5def5;
   font-size: 11.5px;
 }
 
@@ -209,7 +208,7 @@ body.landing .scenario-icon svg {
   height: 24px;
 }
 body.landing .card-top > span:last-child {
-  color: #7c8c80;
+  color: var(--t-muted);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.4px;
@@ -232,7 +231,7 @@ body.landing .card-description {
   line-height: 1.75;
 }
 body.landing .available h4 {
-  color: #7c8c80;
+  color: var(--t-muted);
   font-size: 10px;
   letter-spacing: 1.4px;
 }
@@ -279,11 +278,11 @@ body.landing .open-scenario {
   letter-spacing: 0.2px;
 }
 body.landing .open-scenario:hover {
-  background: #24513f;
-  border-color: #24513f;
+  background: var(--t-accent-hover);
+  border-color: var(--t-accent-hover);
 }
 body.landing .open-scenario span {
-  color: var(--scenario-accent);
+  color: var(--t-lime);
 }
 
 /* Demo note + status key --------------------------------------------- */
@@ -314,12 +313,12 @@ body.landing .status-key i {
   border: 1px solid var(--t-line-strong);
 }
 body.landing .status-key .available-dot {
-  background: #6f9a5f;
-  border-color: #6f9a5f;
+  background: #365514;
+  border-color: #365514;
 }
 body.landing .status-key .concept-dot {
-  background: #c9a04a;
-  border-color: #c9a04a;
+  background: var(--t-yellow);
+  border-color: #846600;
 }
 
 /* Footer -------------------------------------------------------------- */
@@ -344,14 +343,17 @@ body.map-page {
   --panel-line: var(--t-line);
   --panel-muted: var(--t-muted);
   --panel-shadow: var(--t-shadow);
+  --workspace-text: var(--t-ink);
+  --workspace-muted: var(--t-muted);
+  --workspace-border: var(--t-line);
   color: var(--t-ink);
 }
 
 /* Header -------------------------------------------------------------- */
 body.map-page .workspace-header {
-  background: #ffffff;
+  background: var(--t-accent);
   border-bottom: 1px solid var(--t-line);
-  box-shadow: 0 1px 0 #16332a08;
+  box-shadow: var(--t-shadow-sm);
   padding: 14px 26px 12px;
 }
 body.map-page .workspace-title {
@@ -368,19 +370,19 @@ body.map-page .workspace-title h1 {
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: var(--t-ink);
+  color: #fff;
 }
 body.map-page .workspace-title #loaded-period {
-  color: var(--t-muted);
+  color: #d5def5;
   font-size: 11.5px;
 }
 body.map-page .workspace-emblem {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: var(--scenario-soft);
-  color: var(--scenario-ink);
-  border: 1px solid color-mix(in srgb, var(--scenario-accent) 45%, transparent);
+  background: var(--t-lime);
+  color: var(--t-accent);
+  border: 1px solid var(--t-lime);
 }
 body.map-page .workspace-emblem svg {
   width: 22px;
@@ -485,7 +487,7 @@ body.map-page .scenario-navigation a {
   padding: 8px 10px;
 }
 body.map-page .scenario-navigation a:hover {
-  background: #e4ebdc;
+  background: var(--t-accent-soft);
   color: var(--t-ink);
 }
 body.map-page .scenario-navigation a[aria-current="page"] {
@@ -517,15 +519,23 @@ body.map-page .floating-panel-heading .icon-button {
 /* Tabs ---------------------------------------------------------------- */
 body.map-page .tabs {
   margin: 16px 22px 0;
+  gap: 6px;
 }
 body.map-page .tab {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  gap: 5px;
   color: var(--t-muted);
   font-weight: 600;
   border-bottom-width: 2px;
+  padding: 10px 4px;
+  border-radius: 4px 4px 0 0;
 }
 body.map-page .tab.active {
   color: var(--t-ink);
   border-color: var(--t-accent);
+  background: var(--t-lime);
 }
 body.map-page #results-badge {
   background: var(--t-accent);
@@ -617,8 +627,8 @@ body.map-page .setup-steps button.complete {
   background: #fff;
 }
 body.map-page .setup-steps button.complete > span {
-  background: #e6efdd;
-  border-color: #adc39d;
+  background: #edf5df;
+  border-color: #678d2c;
   color: var(--t-ink);
 }
 
@@ -684,7 +694,7 @@ body.map-page .subtle-button {
     border-color 0.16s ease;
 }
 body.map-page .subtle-button:hover {
-  background: #eaf0e0;
+  background: var(--t-accent-soft);
   border-color: var(--t-line-strong);
   color: var(--t-ink);
 }
@@ -704,7 +714,7 @@ body.map-page .presets button:hover,
 body.map-page .presets button.active {
   background: var(--t-accent-soft);
   border-color: var(--scenario-accent);
-  color: #a04f22;
+  color: var(--t-accent);
 }
 
 body.map-page .coordinates {
@@ -731,7 +741,7 @@ body.map-page .layer-card:hover {
 body.map-page .layer-card.selected {
   border-color: var(--layer-card-selected-accent);
   background: var(--layer-card-selected-soft);
-  box-shadow: var(--t-shadow-sm);
+  box-shadow: inset 4px 0 var(--t-lime), var(--t-shadow-sm);
 }
 body.map-page .layer-heading h3 {
   color: var(--t-ink);
@@ -849,7 +859,7 @@ body.map-page .primary-button {
   color: #fff;
   font-weight: 700;
   letter-spacing: 0.2px;
-  box-shadow: 0 6px 16px #c96a3430;
+  box-shadow: 0 4px 12px #2c438930;
 }
 body.map-page .primary-button:hover:not(:disabled) {
   background: var(--t-accent-hover);
@@ -859,9 +869,9 @@ body.map-page .primary-button:active:not(:disabled) {
   transform: translateY(1px);
 }
 body.map-page .primary-button:disabled {
-  background: #e6d9cf;
-  border-color: #e6d9cf;
-  color: #a08d80;
+  background: #d9e0ef;
+  border-color: #b7c4de;
+  color: #526075;
   box-shadow: none;
 }
 body.map-page .back-button {
@@ -898,7 +908,7 @@ body.map-page .legend-row {
   color: var(--t-ink-soft);
 }
 body.map-page .legend-swatch {
-  border: 1px solid #16332a1a;
+  border: 1px solid var(--t-line-strong);
 }
 
 body.map-page .map-navigation-tools .map-button,
@@ -956,31 +966,127 @@ body.map-page .leaflet-popup-tip {
   background: var(--t-forest) !important;
 }
 body.map-page .popup-eyebrow {
-  color: var(--t-accent) !important;
+  color: var(--t-lime) !important;
 }
 body.map-page .popup-title {
   color: #fff;
+}
+
+/* Shared surfaces keep interface colours separate from map-data palettes. */
+body.map-page .sidebar,
+body.map-page .sidebar-footer {
+  background: var(--t-paper);
+}
+body.map-page .sidebar-scroll.full-settings .control-section {
+  background: var(--t-surface);
+  border-color: var(--t-line);
+}
+body.map-page .sidebar-scroll.full-settings .context-settings,
+body.map-page .scenario-roadmap {
+  background: var(--t-surface-soft);
+}
+body.map-page .scenario-roadmap strong {
+  color: var(--t-ink);
+}
+body.map-page .scenario-roadmap li,
+body.map-page .scenario-roadmap li > span {
+  border-color: var(--t-line);
+}
+body.map-page .featured-comparison-badge {
+  background: var(--t-accent);
+  color: #fff;
+}
+body.map-page .full-settings-heading .eyebrow {
+  color: var(--t-accent);
+}
+body.map-page .map-status {
+  background: var(--t-surface);
+  border-color: var(--t-line-strong);
+  color: var(--t-ink-soft);
+}
+body.map-page .map-status[data-state="error"] {
+  background: #fff0ef;
+  border-color: #9c2c1b;
+  color: #9c2c1b;
+}
+body.map-page .comparison-panel {
+  border-color: var(--t-line-strong);
+  border-radius: var(--t-r-sm);
+  background: var(--t-surface-sunken);
+  box-shadow: var(--t-shadow-sm);
+}
+body.map-page .comparison-title,
+body.map-page .prediction-map-title,
+body.map-page .weather-forecast-heading {
+  background: var(--t-accent);
+  border-color: var(--t-accent);
+  color: #fff;
+  border-radius: 4px;
+  box-shadow: var(--t-shadow-sm);
+}
+body.map-page .comparison-legend,
+body.map-page .comparison-status,
+body.map-page .weather-periods {
+  background: var(--t-surface);
+  border-color: var(--t-line-strong);
+  color: var(--t-ink-soft);
+  box-shadow: var(--t-shadow-sm);
+}
+body.map-page .comparison-legend summary {
+  color: var(--t-ink);
+}
+body.map-page .comparison-legend input {
+  accent-color: var(--t-accent);
+}
+body.map-page .comparison-status[data-state="error"],
+body.map-page .weather-forecast-heading p[data-state="error"] {
+  background: #fff0ef;
+  color: #9c2c1b;
+}
+body.map-page .comparison-status[data-state="loading"] {
+  background: #fff5d5;
+  color: #6b5100;
+}
+body.map-page .workspace-header :focus-visible,
+body.landing .hero :focus-visible {
+  outline-color: var(--t-lime);
+}
+body.map-page .workspace-header::after {
+  background: var(--t-yellow);
+}
+body.map-page[data-map-state="ready"] .workspace-state::before {
+  background: #365514;
+}
+body.map-page[data-map-state="loading"] .workspace-state::before,
+body.map-page[data-map-state="dirty"] .workspace-state::before {
+  background: #846600;
+}
+body.map-page[data-map-state="error"] .workspace-state {
+  color: #9c2c1b;
+}
+body.map-page[data-map-state="error"] .workspace-state::before {
+  background: #9c2c1b;
 }
 
 /* =====================================================================
    Shared polish
    ===================================================================== */
 ::selection {
-  background: #c96a3430;
+  background: #91c83e55;
 }
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid #c67e4d;
+  outline: 3px solid var(--t-accent);
   outline-offset: 2px;
   border-radius: 6px;
 }
 
 @media (max-width: 760px) {
   body.landing .hero {
-    padding: 56px 0 40px;
+    padding: 40px 20px;
     gap: 30px;
   }
   body.landing .section-heading h2 {
@@ -1000,6 +1106,12 @@ select:focus-visible {
   }
   body.map-page .result-item:hover {
     transform: none;
+  }
+}
+
+@media (max-width: 400px) {
+  body.landing .cycle {
+    transform: scale(0.85);
   }
 }
 
@@ -1054,7 +1166,7 @@ body.map-page .scenario-switch {
   align-items: center;
   gap: 5px;
   padding: 5px;
-  background: var(--t-surface-sunken);
+  background: var(--t-accent-hover);
   border-radius: 12px;
 }
 body.map-page .scenario-switch .scenario-context {
@@ -1070,17 +1182,17 @@ body.map-page .scenario-switch .scenario-home {
   gap: 7px;
   padding: 10px 13px;
   border: 0;
-  border-right: 1px solid var(--t-line-strong);
+  border-right: 1px solid #7e94cb;
   border-radius: 9px 0 0 9px;
   background: transparent;
-  color: var(--t-muted);
+  color: #fff;
   font-size: 11.5px;
   font-weight: 600;
   text-decoration: none;
 }
 body.map-page .scenario-switch .scenario-home:hover {
-  background: #e4ebdc;
-  color: var(--t-ink);
+  background: #3a559e;
+  color: #fff;
 }
 body.map-page .scenario-switch .scenario-home svg {
   width: 13px;
@@ -1101,7 +1213,7 @@ body.map-page .scenario-switch .scenario-navigation a {
   padding: 9px 13px;
   border: 1px solid transparent;
   border-radius: 9px;
-  color: var(--t-muted);
+  color: #fff;
   font-size: 11.5px;
   font-weight: 600;
   transition:
@@ -1115,13 +1227,13 @@ body.map-page .scenario-switch .scenario-navigation a .scenario-tab-icon {
   opacity: 0.85;
 }
 body.map-page .scenario-switch .scenario-navigation a:hover {
-  background: #e4ebdc;
-  color: var(--t-ink);
+  background: #3a559e;
+  color: #fff;
 }
 body.map-page .scenario-switch .scenario-navigation a[aria-current="page"] {
-  background: var(--scenario-soft);
-  border-color: var(--scenario-accent);
-  color: var(--scenario-ink);
+  background: var(--t-lime);
+  border-color: var(--t-lime);
+  color: var(--t-ink);
   box-shadow: var(--t-shadow-sm);
 }
 body.map-page
@@ -1228,7 +1340,7 @@ body.map-page.controls-open .map-legend {
 body.map-page .sidebar select {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%233f5c50' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%232c4389' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 13px;
@@ -1308,7 +1420,8 @@ body.map-page .context-settings .layer-card:last-child {
   border-bottom: 0;
 }
 body.map-page .context-settings .layer-card.selected {
-  background: transparent;
+  padding-left: 10px;
+  background: var(--layer-card-selected-soft);
   border-radius: 0;
 }
 body.map-page .context-settings .field-note {

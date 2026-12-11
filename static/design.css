@@ -1,37 +1,37 @@
 /* Shared visual language for the scenario landing page and map workspace. */
 :root {
-  --slim-paper: #f6f7f2;
-  --slim-ink: #284c3d;
-  --slim-forest: #172d29;
-  --slim-muted: #66766c;
-  --slim-line: #dce3d7;
-  --slim-orange: #efab7b;
+  --slim-paper: #f3f5fa;
+  --slim-ink: #243963;
+  --slim-forest: #2c4389;
+  --slim-muted: #526075;
+  --slim-line: #b7c4de;
+  --slim-orange: #2c4389;
   --slim-radius: 10px;
   font-family: "Segoe UI", Arial, sans-serif;
 }
 .prevention,
 [data-scenario="prevention"] {
-  --scenario-accent: #b7cbaa;
-  --scenario-soft: #edf3e8;
-  --scenario-ink: #466443;
+  --scenario-accent: #91c83e;
+  --scenario-soft: #edf5df;
+  --scenario-ink: #365514;
 }
 .response,
 [data-scenario="response"] {
-  --scenario-accent: #efab7b;
-  --scenario-soft: #fbefe5;
-  --scenario-ink: #a45e31;
+  --scenario-accent: #2c4389;
+  --scenario-soft: #e8eefb;
+  --scenario-ink: #2c4389;
 }
 .prediction,
 [data-scenario="prediction"] {
-  --scenario-accent: #d5b85f;
-  --scenario-soft: #faf4dc;
-  --scenario-ink: #806817;
+  --scenario-accent: #edc145;
+  --scenario-soft: #fff5d5;
+  --scenario-ink: #6b5100;
 }
 .restoration,
 [data-scenario="restoration"] {
-  --scenario-accent: #7fbfd1;
-  --scenario-soft: #e6f2f6;
-  --scenario-ink: #2a6b7d;
+  --scenario-accent: #708acb;
+  --scenario-soft: #edf0fc;
+  --scenario-ink: #364d8d;
 }
 a,
 button,

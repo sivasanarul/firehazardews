@@ -65,16 +65,16 @@
     opacity 0.3s ease;
 }
 .landing .cycle[data-active="prevention"] .orbit {
-  border-color: #a2b89b;
+  border-color: #91c83e;
 }
 .landing .cycle[data-active="response"] .orbit {
-  border-color: #d9aa86;
+  border-color: #d5def5;
 }
 .landing .cycle[data-active="prediction"] .orbit {
-  border-color: #d5b85f;
+  border-color: #edc145;
 }
 .landing .cycle[data-active="restoration"] .orbit {
-  border-color: #9ecdd8;
+  border-color: #aebfe9;
 }
 .landing .cycle[data-active]:not([data-active=""]) .orbit-one {
   transform: scale(1.04);

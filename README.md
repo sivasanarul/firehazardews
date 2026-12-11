@@ -128,6 +128,9 @@ on the observation period's end date.
 UI files live in `static/map.html`, `static/map.css`, and `static/map.js` and are
 served by FastAPI. No frontend build is required. Leaflet and its heatmap plugin
 load from their existing CDN; OpenStreetMap supplies basemap tiles.
+The shared theme uses royal-blue headers and actions, lime active selections,
+white panels, and restrained golden-yellow accents, without decorative stripe
+graphics. These interface colours do not change the dataset or legend palettes.
 
 `static/slim-logo.webp` is an unchanged copy of the supplied official SLIM logo.
 It is displayed at its original aspect ratio, including the complete lower
