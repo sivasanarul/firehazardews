@@ -229,6 +229,8 @@ body.landing .card-description {
   color: var(--t-muted);
   font-size: 13.5px;
   line-height: 1.75;
+  min-height: 0;
+  margin-bottom: 0;
 }
 body.landing .available h4 {
   color: var(--t-muted);

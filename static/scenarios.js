@@ -18,7 +18,6 @@ window.SLIM_SCENARIOS = [
     icon: "target",
     available: [
       "Hazard map · 2025",
-      "District boundaries",
       "Land cover",
     ],
     future: [
@@ -44,7 +43,6 @@ window.SLIM_SCENARIOS = [
     icon: "beacon",
     available: [
       "FIRMS fire detections",
-      "District boundaries",
       "GWIS vs SLIM monthly burned area · 36LUM",
       "Land cover",
     ],
@@ -69,7 +67,6 @@ window.SLIM_SCENARIOS = [
       "FIRMS fire detections",
       "Weather-driven fire propagation forecast",
       "Normalized dekadal FWI raster",
-      "District boundaries",
       ...ENVIRONMENTAL_CONTEXT,
     ],
     future: [
@@ -103,7 +100,6 @@ window.SLIM_SCENARIOS = [
     available: [
       "Monthly recovery status · 36LUM",
       "Monthly burned area · 36LUM",
-      "District boundaries",
       "Land cover",
     ],
     future: [
