@@ -52,15 +52,15 @@ body.landing {
 }
 
 body.landing main {
-  max-width: 1480px;
-  padding: 0 6vw;
+  max-width: 1600px;
+  padding: 0 3vw;
 }
 
 /* Hero ---------------------------------------------------------------- */
 body.landing .hero {
   gap: 48px;
-  min-height: 440px;
-  padding: 64px 40px;
+  min-height: 300px;
+  padding: 24px 40px 36px;
   align-items: center;
   background: var(--t-accent);
   color: #fff;
@@ -152,8 +152,8 @@ body.landing .cycle-hint {
 
 /* Section heading ----------------------------------------------------- */
 body.landing .section-heading {
-  padding-top: 34px;
-  margin-bottom: 30px;
+  padding-top: 16px;
+  margin-bottom: 16px;
   border-top: 1px solid var(--t-line);
   align-items: flex-end;
 }
@@ -171,7 +171,7 @@ body.landing .section-heading > p {
 
 /* Scenario cards ------------------------------------------------------ */
 body.landing .scenario-grid {
-  gap: 24px;
+  gap: 16px;
 }
 body.landing .scenario-card {
   position: relative;
@@ -287,7 +287,7 @@ body.landing .open-scenario span {
 
 /* Demo note + status key --------------------------------------------- */
 body.landing .demo-note {
-  margin: 46px 0 30px;
+  margin: 20px 0 12px;
   padding: 30px 34px;
   border: 1px solid var(--t-line);
   border-radius: var(--t-r-lg);
@@ -323,9 +323,9 @@ body.landing .status-key .concept-dot {
 
 /* Footer -------------------------------------------------------------- */
 body.landing footer {
-  max-width: 1480px;
+  max-width: 1600px;
   margin: 0 auto;
-  padding: 26px 6vw 40px;
+  padding: 12px 3vw 16px;
   border-top: 1px solid var(--t-line);
   color: var(--t-muted);
   font-size: 12px;
@@ -1086,8 +1086,8 @@ select:focus-visible {
 
 @media (max-width: 760px) {
   body.landing .hero {
-    padding: 40px 20px;
-    gap: 30px;
+    padding: 24px 20px 36px;
+    gap: 18px;
   }
   body.landing .section-heading h2 {
     font-size: 25px;

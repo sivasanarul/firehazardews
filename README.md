@@ -152,6 +152,10 @@ visual browser review.
 
 ## Scenario landing page
 
+The landing page uses compact spacing between sections and a wider content area
+to keep the workflows together without changing individual components. Smaller
+screens and expanded future-feature lists retain normal page scrolling.
+
 The root URL (`/`) introduces four workflows from the EWS brief. Each opens the
 existing map design with scenario-specific guidance and layer defaults:
 
