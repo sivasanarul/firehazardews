@@ -48,16 +48,23 @@ own panel as it arrives (tiles are requested once, never loaded hidden and
 moved), and reloading an unchanged selection reuses the existing panels.
 **Map layout → Single map** restores the overlay view without
 refetching data and retains the current view and filtered results. Precipitation
-and recovery layers use the single map, with a note explaining why. Scenario 1
+uses the single map. Restoration defaults to **Single map** and offers
+**Compare maps** for synchronized recovery and burned-area panels, with a
+separate land-cover panel when selected. Their shared monthly timeline and
+individual opacity controls work in either layout. Scenario 1
 compares the hazard map and land cover side by side when both are selected. The
 normalized FWI layer gets its own comparison panel and reports its selected
 dekad date and raster coverage.
 Scenario 2 adds a dedicated **Burn comparison** tab between **Map settings**
 and **Results**. Opening it reveals the month and opacity controls and switches
-to the exact 36LUM footprint. It uses three synchronized panels: the GWIS MODIS
+to the exact 36LUM footprint. Clicking **Map settings** or **Burn comparison**
+automatically updates the map, including repeated clicks on the active tab.
+Switching tabs during loading queues an update for the latest selected tab.
+It uses three synchronized panels: the GWIS MODIS
 & VIIRS NRT burned-area WMS, Scenario 4's SLIM monthly burn mask, and FIRMS
 detections for the same complete calendar month. Each panel shows the dashed
-36LUM footprint. Eleven calendar-month records
+36LUM footprint. GWIS tile pixels outside the exact SLIM raster footprint are
+transparent, including on tiles crossing its edges. Eleven calendar-month records
 cover January–November 2026. FastAPI
 proxies the GWIS PNG tiles, recolours non-transparent burned pixels purple for
 contrast, and caches each month separately under
@@ -108,7 +115,7 @@ Each scenario opens its complete editable settings and automatically renders its
 preset. Scenario 1 loads the
 2025 hazard index and district boundaries; Scenario 2 loads the previous calendar
 month's fire activity and district boundaries; Scenario 3 loads its fixed-area
-FIRMS ignition points and district boundaries; Scenario 4 loads monthly recovery,
+FIRMS ignition points, Fire Weather Index, and district boundaries; Scenario 4 loads monthly recovery,
 burned area, and district boundaries for 36LUM. Subsequent changes are applied with
 **Update map**; environmental layers sit under an optional section.
 On mobile, the collapsed **Map workspace** menu opens the guide and resumes the current step.

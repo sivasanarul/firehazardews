@@ -10,6 +10,10 @@ from math import pi
 from pathlib import Path
 
 from PIL import Image
+import numpy as np
+from rasterio.features import geometry_mask
+from rasterio.transform import from_bounds
+from rasterio.warp import transform_bounds
 import requests
 
 
@@ -89,6 +93,38 @@ def tile_bbox(x: int, y: int, z: int) -> tuple[float, float, float, float]:
     max_y = WEB_MERCATOR_LIMIT - y * span
     min_y = max_y - span
     return min_x, min_y, max_x, max_y
+
+
+def clip_burned_area_tile(
+    content: bytes,
+    x: int,
+    y: int,
+    z: int,
+    bounds: tuple[float, float, float, float],
+) -> bytes:
+    """Keep only pixels whose centres fall inside the WGS84 footprint."""
+    west, south, east, north = transform_bounds("EPSG:4326", "EPSG:3857", *bounds)
+    footprint = {
+        "type": "Polygon",
+        "coordinates": [[
+            (west, south), (east, south), (east, north),
+            (west, north), (west, south),
+        ]],
+    }
+    with Image.open(BytesIO(content)) as source:
+        rgba = source.convert("RGBA")
+        mask = geometry_mask(
+            [footprint],
+            out_shape=(rgba.height, rgba.width),
+            transform=from_bounds(*tile_bbox(x, y, z), rgba.width, rgba.height),
+            invert=True,
+        )
+        alpha = np.array(rgba.getchannel("A"))
+        alpha[~mask] = 0
+        rgba.putalpha(Image.fromarray(alpha))
+        output = BytesIO()
+        rgba.save(output, format="PNG", optimize=True)
+        return output.getvalue()
 
 
 def get_burned_area_tile(

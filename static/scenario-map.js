@@ -38,6 +38,7 @@
   // controls at the top of Map settings so they are not hidden in the
   // observation-results tab or below the long layer list.
   if (scenario.id === "restoration") {
+    document.getElementById("map-view").value = "single";
     const timeline = document.getElementById("restoration-timeline-result");
     const heading = document.getElementById("full-settings-heading");
     heading.after(timeline);

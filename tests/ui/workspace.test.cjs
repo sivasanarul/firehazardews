@@ -969,6 +969,17 @@ test("guided setup reveals one decision at a time without loading data", async (
   assert.deepEqual(calls, ["/api/land-cover/style"]);
 });
 
+test("prevention numbers Map layers as step 02 without changing other scenarios", async (t) => {
+  for (const scenario of ["prevention", "response"]) {
+    const { $, settle } = setup(t, {}, { scenario, autoLoad: false });
+    assert.equal(
+      $("layers-step").querySelector(".settings-group-heading > span").textContent,
+      scenario === "prevention" ? "02" : "03",
+    );
+    await settle();
+  }
+});
+
 test("prevention opens its editable preset and renders the map automatically", async (t) => {
   const { window, $, calls, change, submit, settle } = setup(
     t,
@@ -1040,7 +1051,7 @@ test("detection opens its editable preset and renders the previous-month map aut
 });
 
 test("detection compares eleven cached GWIS months with the matching SLIM burn map", async (t) => {
-  const { $, window, calls, layers, maps, change, submit } = setup(
+  const { $, window, calls, layers, maps, change, submit, settle } = setup(
     t,
     {
       "/api/restoration/timeline": {
@@ -1098,7 +1109,7 @@ test("detection compares eleven cached GWIS months with the matching SLIM burn m
     "31.1572265625,-12.768946439456,32.18994140625,-11.738302371437",
   );
 
-  await submit();
+  await settle();
   assert.equal($("burn-panel").hidden, false);
   assert.ok(calls.includes("/api/gwis-burned-area/timeline"));
   assert.ok(calls.includes("/api/restoration/timeline"));
@@ -1150,6 +1161,7 @@ test("detection compares eleven cached GWIS months with the matching SLIM burn m
   change("map-view", "compare");
   assertComparisonOutlines();
   $("explore-tab").click();
+  await settle();
   assert.ok(maps.filter((map) => !map.removed).slice(1).every((map) =>
     [...map.layers].every((layer) => layer.kind !== "rectangle"),
   ));
@@ -1160,10 +1172,47 @@ test("detection compares eleven cached GWIS months with the matching SLIM burn m
   assert.equal($("end").value, monthEnd(previousMonthPeriod()));
 });
 
+test("detection tabs update automatically, including a switch during an in-flight update", async (t) => {
+  let release;
+  let delay = true;
+  const { $, calls, settle } = setup(t, {
+    "/api/fires": () => delay
+      ? new Promise((resolve) => { release = resolve; })
+      : collection(point()),
+  }, { scenario: "response" });
+  const fireRequests = () => calls.filter((url) => url.startsWith("/api/fires?"));
+  $("explore-tab").click();
+  await flush();
+  assert.equal(fireRequests().length, 1);
+  $("burn-tab").click();
+  delay = false;
+  release(collection(point()));
+  await settle();
+  assert.equal(fireRequests().length, 2);
+  assert.equal($("burn-panel").hidden, false);
+  assert.equal(new URL(fireRequests()[1], "http://localhost").searchParams.get("bbox"), BURN_COMPARISON_BBOX);
+  $("burn-tab").click();
+  await settle();
+  assert.equal(fireRequests().length, 3);
+  $("explore-tab").click();
+  await settle();
+  assert.equal(fireRequests().length, 4);
+  assert.equal($("explore-panel").hidden, false);
+  assert.equal($("show-burn-comparison").checked, false);
+  assert.equal(new URL(fireRequests()[3], "http://localhost").searchParams.get("bbox"), "21.9,-18.1,33.8,-8.2");
+});
+
 test("prediction opens its editable preset and renders the fixed-area map automatically", async (t) => {
   const { window, $, calls, change, submit, settle } = setup(
     t,
-    { "/api/land-cover/selection": { year: 2024, resolution_m: 10 } },
+    {
+      "/api/land-cover/selection": { year: 2024, resolution_m: 10 },
+      "/api/fire-weather-index/cog-selection": {
+        date: "2026-09-30",
+        status: "available",
+        raster_url: "/api/fire-weather-index/cogs/2026-09-30/{z}/{x}/{y}.png",
+      },
+    },
     { scenario: "prediction", autoLoad: true },
   );
 
@@ -1174,11 +1223,13 @@ test("prediction opens its editable preset and renders the fixed-area map automa
   assert.equal($("dates-step").hidden, false);
   assert.equal($("layers-step").hidden, false);
   assert.equal($("show-fire").checked, true);
+  assert.equal($("show-fwi").checked, true);
   assert.equal($("show-districts").checked, true);
   assert.equal($("region").value, "fixed");
 
   await settle();
   assert.ok(calls.some((url) => url.startsWith("/api/fires?")));
+  assert.ok(calls.some((url) => url.startsWith("/api/fire-weather-index/cog-selection?")));
   assert.ok(calls.includes("/api/districts"));
   assert.equal($("load-label").textContent, "Update map");
   assert.equal($("explore-panel").hidden, false);
@@ -1209,8 +1260,12 @@ test("restoration opens its editable preset and renders the 36LUM map automatica
   assert.equal($("show-recovery").checked, true);
   assert.equal($("show-burn").checked, true);
   assert.equal($("show-districts").checked, true);
+  assert.equal($("map-view").value, "single");
 
   await settle();
+  assert.equal($("comparison-grid").hidden, true);
+  assert.equal($("map-view-controls").hidden, false);
+  assert.equal($("map-view").disabled, false);
   assert.ok(calls.includes("/api/restoration/timeline"));
   assert.ok(calls.includes("/api/districts"));
   assert.ok(
@@ -1233,6 +1288,52 @@ test("restoration opens its editable preset and renders the 36LUM map automatica
     calls.some((url) => url.startsWith("/api/land-cover/selection?")),
   );
   assert.equal(window.document.body.dataset.scenario, "restoration");
+});
+
+test("restoration comparison preserves dataset ownership, timeline and single-map defaults", async (t) => {
+  const { $, window, calls, layers, maps, map, change, submit, settle } = setup(
+    t,
+    { "/api/land-cover/selection": { year: 2025, resolution_m: 30 } },
+    { scenario: "restoration", autoLoad: true },
+  );
+  await settle();
+  const requests = calls.length;
+  change("map-view", "compare");
+  assert.equal(calls.length, requests);
+  assert.equal($("comparison-grid").hidden, false);
+  let panels = [...window.document.querySelectorAll(".comparison-panel")];
+  assert.deepEqual(panels.map((panel) => panel.querySelector("h3").textContent),
+    ["Recovery status", "Burned area"]);
+  let active = maps.filter((item) => !item.removed).slice(1);
+  assert.equal(active.length, 2);
+  const recovery = layers.find((layer) => layer.url?.includes("/api/restoration/recovery/"));
+  const burn = layers.find((layer) => layer.url?.includes("/api/restoration/burn/"));
+  assert.equal(recovery.target, active[0]);
+  assert.equal(burn.target, active[1]);
+  assert.match(panels[0].querySelector(".comparison-legend").textContent, /Recovery status/);
+  assert.doesNotMatch(panels[0].querySelector(".comparison-legend").textContent, /Burned area/);
+  const opacity = panels[0].querySelector('input[type="range"]');
+  opacity.value = "35";
+  opacity.dispatchEvent(new window.Event("input"));
+  assert.equal(recovery.opacity, 0.35);
+  active[0].setView([-12, 31.5], 8);
+  assert.deepEqual(active[1].getCenter(), active[0].getCenter());
+  $("restoration-previous").click();
+  assert.equal(layers.filter((layer) => layer.url?.includes("/recovery/cogs/2026-01/")).at(-1).target, active[0]);
+  assert.equal(layers.filter((layer) => layer.url?.includes("/burn/cogs/2026-01/")).at(-1).target, active[1]);
+  change("map-view", "single");
+  assert.equal($("comparison-grid").hidden, true);
+  assert.equal(layers.filter((layer) => layer.url?.includes("/recovery/cogs/2026-01/")).at(-1).target, map);
+  assert.equal(layers.filter((layer) => layer.url?.includes("/burn/cogs/2026-01/")).at(-1).target, map);
+  change("show-land-cover", true);
+  change("map-view", "compare");
+  await submit();
+  panels = [...window.document.querySelectorAll(".comparison-panel")];
+  assert.deepEqual(panels.map((panel) => panel.querySelector("h3").textContent),
+    ["Recovery status", "Burned area", "Land cover"]);
+  active = maps.filter((item) => !item.removed).slice(1);
+  assert.equal(layers.filter((layer) => layer.url?.includes("/api/land-cover/tiles/")).at(-1).target, active[2]);
+  await settle();
 });
 
 test("prevention compares hazard and land cover side by side", async (t) => {
@@ -1792,6 +1893,14 @@ test("Detection offers only the requested quick and custom periods", async (t) =
   assert.equal($("custom-period-fields").hidden, false);
 });
 
+test("FWI is selected by default only in prediction", async (t) => {
+  for (const scenario of ["prevention", "response", "prediction", "restoration"]) {
+    const { $, settle } = setup(t, {}, { scenario });
+    assert.equal($("show-fwi").checked, scenario === "prediction", scenario);
+    await settle();
+  }
+});
+
 test("prediction defaults to September 2026 and uses its end date for FWI", async (t) => {
   const { $, change, submit, calls } = setup(
     t,
@@ -1806,8 +1915,8 @@ test("prediction defaults to September 2026 and uses its end date for FWI", asyn
   );
   assert.equal($("start").value, "2026-09-01");
   assert.equal($("end").value, "2026-09-30");
+  assert.equal($("show-fwi").checked, true);
   change("show-fire", false);
-  change("show-fwi", true);
   await submit();
   const request = calls.find((url) =>
     url.startsWith("/api/fire-weather-index/cog-selection?"),

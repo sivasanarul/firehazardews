@@ -45,6 +45,7 @@
   let setupStep = 0;
   let unlockedStep = 0;
   let currentPanel = "explore";
+  let requestedTabUpdate = null;
   let burnComparisonPreviousSelection = null;
   let explored = false;
   let fullControls = false;
@@ -87,6 +88,8 @@
     guidance[0].next = "Continue to layers";
     const layersLink = $("layers-step-link");
     if (layersLink) layersLink.querySelector("span").textContent = "2";
+    if (scenario?.id === "prevention")
+      $("layers-step").querySelector(".settings-group-heading > span").textContent = "02";
     const datesLink = $("dates-step-link");
     if (datesLink) {
       datesLink.hidden = true;
@@ -371,13 +374,19 @@
     selectionChanged();
     updateArea(true);
   }
+  function activatePanel(name) {
+    if (name === "burn") activateBurnComparisonWorkspace();
+    else if (name === "explore" && burnComparisonPreviousSelection)
+      restoreMapSettingsWorkspace();
+    setPanel(name);
+    if (scenario?.id === "response" && (name === "explore" || name === "burn")) {
+      enableFullControls();
+      requestedTabUpdate = name;
+      if (!busy) form.requestSubmit();
+    }
+  }
   for (const name of panelNames) {
-    $(name + "-tab").addEventListener("click", () => {
-      if (name === "burn") activateBurnComparisonWorkspace();
-      else if (name === "explore" && currentPanel === "burn")
-        restoreMapSettingsWorkspace();
-      setPanel(name);
-    });
+    $(name + "-tab").addEventListener("click", () => activatePanel(name));
     $(name + "-tab").addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
         return;
@@ -393,7 +402,7 @@
                   panelNames.length) %
                   panelNames.length
               ];
-      setPanel(next);
+      activatePanel(next);
       $(next + "-tab").focus();
     });
   }
@@ -522,6 +531,7 @@
     "hazard",
     "fire",
     "fwi",
+    "recovery",
     "burn",
     "land",
     "fuel",
@@ -532,6 +542,7 @@
     hazard: "Hazard map",
     fire: "FIRMS fire activity",
     fwi: "Fire Weather Index",
+    recovery: "Recovery status",
     burn: "Burned area",
     land: "Land cover",
     fuel: "Vegetation fuel",
@@ -542,6 +553,7 @@
     "slim-burn": "slim-compare-opacity",
     hazard: "hazard-opacity",
     fwi: "fwi-opacity",
+    recovery: "recovery-opacity",
     burn: "burn-opacity",
     land: "land-cover-opacity",
     fuel: "fuel-opacity",
@@ -635,16 +647,13 @@
   }
   function renderComparisonMaps(bounds = null) {
     let keys = comparisonOrder.filter((key) => layerStates.has(key));
-    const incompatible = ["recovery"]
-      .some((key) => layerStates.has(key));
-    
     // Group "burn" and "land" together: if both are selected, they share one map
     const hasBurn = keys.includes("burn");
     const hasLand = keys.includes("land");
-    if (hasBurn && hasLand) {
+    if (scenario?.id !== "restoration" && hasBurn && hasLand) {
       keys = keys.filter((key) => key !== "burn" && key !== "land");
       keys.splice(keys.indexOf("fuel") >= 0 ? keys.indexOf("fuel") : keys.length, 0, "burn-land");
-    } else if (hasBurn || hasLand) {
+    } else if (scenario?.id !== "restoration" && (hasBurn || hasLand)) {
       // If only one is selected, treat it as a single key for grouping purposes
       const singleKey = hasBurn ? "burn" : "land";
       keys = keys.map((key) => key === singleKey || (key === "burn" || key === "land") ? "burn-land" : key);
@@ -656,7 +665,6 @@
     const tooMany = keys.length > 4;
     const wanted =
       keys.length >= 2 &&
-      !incompatible &&
       !tooMany &&
       $("map-view").value !== "single";
     // Reuse existing panels when the selection is unchanged so loaded
@@ -669,12 +677,10 @@
     const zoom = map.getZoom();
     if (!unchanged) destroyComparisonMaps();
     $("map-view-controls").hidden = keys.length < 2;
-    $("map-view").disabled = keys.length < 2 || incompatible || tooMany;
+    $("map-view").disabled = keys.length < 2 || tooMany;
     setText(
       "map-view-note",
-      incompatible
-        ? "Recovery layers use the single map."
-        : tooMany
+      tooMany
           ? "Comparison shows up to four layers. Deselect one to compare maps."
           : "Pan or zoom any panel to move all maps. On mobile, swipe the space between maps.",
     );
@@ -2718,6 +2724,8 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (busy) return;
+    const tabUpdatePanel = requestedTabUpdate;
+    requestedTabUpdate = null;
     if (!fullControls && setupStep < 2) {
       advanceStep();
       return;
@@ -3141,7 +3149,9 @@
       }
       $("load").setAttribute("aria-busy", "false");
       showStep(setupStep);
-      if (currentPanel === "burn") setPanel("burn");
+      if (requestedTabUpdate || tabUpdatePanel)
+        setPanel(requestedTabUpdate || tabUpdatePanel);
+      else if (currentPanel === "burn") setPanel("burn");
       else if ((loaded || fwiResult) && !scenario?.autoLoad)
         setPanel("activity");
       else setPanel("explore");
@@ -3161,6 +3171,7 @@
       selectionChanged();
       renderLegend();
       refreshStatus();
+      if (requestedTabUpdate) form.requestSubmit();
     }
   });
   form.addEventListener(

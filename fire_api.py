@@ -30,7 +30,7 @@ try:
     )
     from .fire_weather_client import FireWeatherError, FireWeatherUnavailable, failed_fire_weather_result, get_ewds_fwi_raster, get_fire_weather_index, get_gwis_fwi_raster, get_gwis_fwi_tile
     from .landscape_client import BURN_COLOR, RECOVERY_COLOR, LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
-    from .burned_area_client import GWIS_DEMO_EMPTY_PERIODS, BurnedAreaError, colorize_burned_area_tile, get_burned_area_tile, monthly_burned_area_dates, monthly_burned_area_periods
+    from .burned_area_client import GWIS_DEMO_EMPTY_PERIODS, BurnedAreaError, clip_burned_area_tile, colorize_burned_area_tile, get_burned_area_tile, monthly_burned_area_dates, monthly_burned_area_periods
     from .consolidate_15days import consolidate_fire_events
     from .firms_client import FirmsClient, FirmsError, parse_bbox
     from .fuel_client import FuelError, fuel_style, get_fuel_tile, GWIS_FUEL_LAYER
@@ -66,7 +66,7 @@ except ImportError:  # Allow: python slim_fire/fire_api.py
     )
     from fire_weather_client import FireWeatherError, FireWeatherUnavailable, failed_fire_weather_result, get_ewds_fwi_raster, get_fire_weather_index, get_gwis_fwi_raster, get_gwis_fwi_tile
     from landscape_client import BURN_COLOR, RECOVERY_COLOR, LandscapeError, PREDICTION_DISTRICTS, PREDICTION_PROVINCE, get_district_geometry, get_districts, get_district_summary, get_hazard_tile, hazard_style, burn_periods, get_burn_tile, recovery_style, get_recovery_tile
-    from burned_area_client import GWIS_DEMO_EMPTY_PERIODS, BurnedAreaError, colorize_burned_area_tile, get_burned_area_tile, monthly_burned_area_dates, monthly_burned_area_periods
+    from burned_area_client import GWIS_DEMO_EMPTY_PERIODS, BurnedAreaError, clip_burned_area_tile, colorize_burned_area_tile, get_burned_area_tile, monthly_burned_area_dates, monthly_burned_area_periods
     from consolidate_15days import consolidate_fire_events
     from firms_client import FirmsClient, FirmsError, parse_bbox
     from fuel_client import FuelError, fuel_style, get_fuel_tile, GWIS_FUEL_LAYER
@@ -820,7 +820,7 @@ def gwis_burned_area_timeline() -> dict:
             "end": end.isoformat(),
             "tile_url": (
                 f"/api/gwis-burned-area/{period}/"
-                "{z}/{x}/{y}.png?style=purple-v1"
+                "{z}/{x}/{y}.png?style=purple-36lum-v2"
             ),
             "has_data": period not in GWIS_DEMO_EMPTY_PERIODS,
         }
@@ -861,6 +861,7 @@ def gwis_monthly_burned_area_tile(
             ),
         )
         content = colorize_burned_area_tile(content)
+        content = clip_burned_area_tile(content, x, y, z, RESTORATION_BBOX)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except BurnedAreaError as exc:

@@ -76,7 +76,7 @@ window.SLIM_SCENARIOS = [
         "Planned",
       ],
     ],
-    defaults: ["show-fire", "show-districts"],
+    defaults: ["show-fire", "show-fwi", "show-districts"],
     fixedArea: {
       label: "Mpika + Lavushimanda",
       // Combined WGS84 bounds of Mpika and Lavushimanda in Muchinga Province.

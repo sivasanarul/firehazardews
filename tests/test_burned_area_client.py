@@ -24,7 +24,7 @@ class BurnedAreaClientTests(TestCase):
         self.assertEqual(result["bbox"], list(fire_api.RESTORATION_BBOX))
         self.assertEqual(
             result["timeline"][0]["tile_url"],
-            "/api/gwis-burned-area/2026-01/{z}/{x}/{y}.png?style=purple-v1",
+            "/api/gwis-burned-area/2026-01/{z}/{x}/{y}.png?style=purple-36lum-v2",
         )
         self.assertFalse(result["timeline"][0]["has_data"])
         self.assertTrue(result["timeline"][-1]["has_data"])
@@ -52,3 +52,31 @@ class BurnedAreaClientTests(TestCase):
         ).convert("RGBA")
         self.assertEqual(styled.getpixel((0, 0)), (124, 58, 237, 0))
         self.assertEqual(styled.getpixel((1, 0)), (124, 58, 237, 255))
+
+    def test_monthly_tile_clips_pixels_to_the_36lum_raster_footprint(self):
+        raw = BytesIO()
+        Image.new("RGBA", (256, 256), (255, 0, 0, 255)).save(raw, format="PNG")
+        with patch.object(fire_api, "get_burned_area_tile", return_value=raw.getvalue()):
+            response = fire_api.gwis_monthly_burned_area_tile("2026-11", 8, 150, 136)
+        with Image.open(BytesIO(response.body)) as image:
+            self.assertEqual(image.getpixel((128, 128)), (124, 58, 237, 255))
+            for pixel in [(0, 128), (255, 128), (128, 0)]:
+                self.assertEqual(image.getpixel(pixel)[3], 0)
+
+    def test_clipping_preserves_inside_alpha_and_clears_outside_tiles(self):
+        raw = BytesIO()
+        Image.new("RGBA", (4, 4), (124, 58, 237, 64)).save(raw, format="PNG")
+        clipped = burned_area.clip_burned_area_tile(
+            raw.getvalue(), 0, 0, 0,
+            (-90, -66.51326044311186, 90, 66.51326044311186),
+        )
+        with Image.open(BytesIO(clipped)) as image:
+            for y in range(4):
+                for x in range(4):
+                    expected = 64 if x in (1, 2) and y in (1, 2) else 0
+                    self.assertEqual(image.getpixel((x, y))[3], expected)
+        outside = burned_area.clip_burned_area_tile(
+            raw.getvalue(), 0, 0, 8, fire_api.RESTORATION_BBOX,
+        )
+        with Image.open(BytesIO(outside)) as image:
+            self.assertIsNone(image.getchannel("A").getbbox())
